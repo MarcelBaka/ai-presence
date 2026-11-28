@@ -78,7 +78,7 @@ async function doctor() {
     else line(t.ours.length > 0, `${t.name}: hooks ${t.ours.length ? 'registered' : 'missing'} (${t.file})`, 'run: ai-presence install');
     for (const l of t.legacy) line(false, `${t.name}: conflicting ${l.name}`, 'run: ai-presence install --migrate');
   }
-  for (const l of r.legacy.installs) console.log(`WARN ${l.name} is installed in ${l.dir} (disable it: ai-presence install --migrate)`);
+  for (const l of r.legacy.installs) console.log(`WARN ${l.name} is still installed in ${l.dir} (after install --migrate it is disabled; remove it with its own uninstaller when you like)`);
   for (const f of r.legacy.autostart) console.log(`WARN login item of another presence: ${f}`);
   console.log('NOTE Codex asks you to trust new hooks once: open /hooks in Codex and trust the "AI Presence" entries.');
   console.log('NOTE Antigravity CLI: run /hooks in agy to confirm the "ai-presence" hooks are loaded.');

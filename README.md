@@ -67,6 +67,23 @@ This part is adapted from [Raxu14/antigravity-discord-presence](https://github.c
 Requirements: **Node.js 18+**, the **Discord desktop app** (the browser version has no local RPC),
 and at least one of the agents. Supported platforms are macOS, Linux and Windows.
 
+**Easiest: download the installer** from the
+[latest release](https://github.com/MarcelBaka/ai-presence/releases/latest) (install
+[Node.js 18+](https://nodejs.org) first):
+
+- **Windows:** `ai-presence-<version>-windows.zip` → Extract All → double-click `install-windows.cmd`
+  (SmartScreen: **More info** → **Run anyway**).
+- **macOS:** `ai-presence-<version>-macos.zip` → unzip → double-click `install-macos.command`
+  (the first time: right-click → **Open** → **Open**).
+- **Linux:** `ai-presence-<version>-linux.zip` → unzip → `bash install-linux.sh`.
+
+The installer finds Node (also Homebrew, nvm, volta, fnm, asdf), installs, offers to turn off other
+Discord presences it finds, optionally asks for your Antigravity Discord Application ID, and runs
+`doctor`. The scripts are not code-signed; they only run `node bin/ai-presence.js install` from the
+unzipped folder. Checksums: `SHA256SUMS.txt` in the release.
+
+**Or from the command line:**
+
 ```bash
 git clone https://github.com/MarcelBaka/ai-presence.git
 cd ai-presence

@@ -10,6 +10,6 @@
     "test": "node --test",
     "demo": "node bin/ai-presence.js demo"
   },
-  "files": ["bin", "src", "assets", "README.md", "LICENSE"],
+  "files": ["bin", "src", "assets", "README.md", "LICENSE", "CHANGELOG.md"],
   "keywords": ["discord", "rich-presence", "claude-code", "codex", "antigravity", "ai-agents"]
 }
