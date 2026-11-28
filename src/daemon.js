@@ -102,11 +102,20 @@ class Daemon {
   // ---- liveness ------------------------------------------------------------------------------
   aliveFn() {
     const linux = process.platform === 'linux' && !process.env.AIP_PROC_PLATFORM;
-    if (!linux && Date.now() - this.lastSnapshotAt > Math.max(TICK * 5, 10000)) {
-      try { this.rows = proc.snapshotSync(); } catch { this.rows = null; }
-      this.lastSnapshotAt = Date.now();
-    }
-    return owner => proc.isAlive(owner, linux ? null : this.rows);
+    if (linux) return owner => proc.isAlive(owner, null);
+    // macOS/Windows: a process snapshot costs a child process, so it is cached – but a PID that is
+    // gone is detected at once with kill(pid, 0), and a PID missing from a stale snapshot (an agent
+    // started after it was taken) triggers one refresh instead of being treated as dead.
+    let refreshed = false;
+    const refresh = () => { try { this.rows = proc.snapshotSync(); } catch { this.rows = null; } this.lastSnapshotAt = Date.now(); refreshed = true; };
+    if (!this.rows || Date.now() - this.lastSnapshotAt > 30000) refresh();
+    return owner => {
+      try { process.kill(owner.pid, 0); } catch (e) { if (e.code === 'ESRCH') return false; }
+      if (this.rows && !this.rows.has(owner.pid) && !refreshed) refresh();
+      if (!this.rows) return null;
+      if (!this.rows.has(owner.pid)) return null;
+      return proc.isAlive(owner, this.rows);
+    };
   }
 
   prune() {

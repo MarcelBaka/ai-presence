@@ -119,10 +119,10 @@ test('Antigravity CLI conversation gets real tokens from the local server when i
 test('install: login item for Antigravity desktop, migration of antigravity-discord-presence, clean uninstall', { timeout: 60000, skip: !posix && 'posix paths' }, async () => {
   const w = await world({ discord: false });
   const env = { ...w.env, AIP_CLAUDE_SETTINGS: path.join(w.base, '.claude', 'settings.json'), AIP_AGY_HOOKS: path.join(w.base, '.gemini', 'config', 'hooks.json'), XDG_CONFIG_HOME: path.join(w.base, '.config'), XDG_DATA_HOME: path.join(w.base, '.local', 'share'), AIP_PROC_PLATFORM: 'linux' };
-  delete env.AGDP_DATA_DIR;
   try {
     fs.mkdirSync(path.join(w.base, '.gemini', 'antigravity'), { recursive: true });
     const agdp = path.join(w.base, '.local', 'share', 'antigravity-discord-presence');
+    env.AGDP_DATA_DIR = agdp; // its real location differs per OS
     fs.mkdirSync(agdp, { recursive: true });
     fs.writeFileSync(path.join(agdp, 'config.json'), JSON.stringify({ applicationId: '444444444444444444', language: 'pl' }));
     fs.mkdirSync(path.join(w.base, '.config', 'autostart'), { recursive: true });
