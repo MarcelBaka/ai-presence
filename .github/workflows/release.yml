@@ -27,7 +27,7 @@ jobs:
       - run: npm test
       - run: node tools/build-release.js dist
       - name: Release notes from CHANGELOG.md
-        run: node -e "const v=process.env.TAG.slice(1);const c=require('fs').readFileSync('CHANGELOG.md','utf8');const m=c.split(/^## /m).find(s=>s.startsWith(v));require('fs').writeFileSync('notes.md',(m?m.split('\n').slice(1).join('\n').trim():'')+'\n\nInstall: download the ZIP for your system, unzip it and run install-windows.cmd / install-macos.command / install-linux.sh (Node.js 18+). Checksums: SHA256SUMS.txt.')"
+        run: node tools/release-notes.js "${TAG#v}" > notes.md
       - name: Create the release and upload the installers
         env:
           GH_TOKEN: ${{ github.token }}
