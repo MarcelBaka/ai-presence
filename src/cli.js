@@ -1,0 +1,168 @@
+'use strict';
+// ai-presence command line.
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+const common = require('./common');
+const { P, loadConfig, readJsonSafe, writeJson, socketPath } = common;
+const { request } = require('./singleton');
+
+const HELP = `AI Presence – one Discord Rich Presence for Claude Code, Codex and Antigravity CLI
+
+Usage: ai-presence <command>
+
+  install [--migrate] [--tools=claude,codex,antigravity]
+                       register the hooks (once). --migrate replaces other Discord presences
+  uninstall [--keep-config]
+                       remove our hooks and files (config backups are kept)
+  status               what is shown on Discord right now and why
+  doctor               check everything that can prevent the card from showing
+  pin <tool|session>   always show this tool (claude/codex/antigravity) or session key
+  pin current          keep the session that is shown now
+  unpin                back to automatic selection
+  pause [minutes]      hide the card (default 60 minutes)   resume   show it again
+  enable | disable     turn the integration on/off
+  set-app <tool> <id>  use your own Discord application for a tool ("default" to reset)
+  alias <project> <name> | hide <project> | unhide <project> | project on|off
+  start | stop         start/stop the background process (normally automatic)
+  demo [--live]        play a scripted multi-tool session (--live: on your real Discord)
+  logs                 print the last lines of the log
+`;
+
+function editConfig(fn) {
+  const cur = readJsonSafe(P.config, {}) || {};
+  fn(cur);
+  writeJson(P.config, cur);
+  return request(socketPath(), 'refresh', 800);
+}
+
+function startDaemon() {
+  const child = spawn(process.execPath, [path.join(__dirname, 'daemon.js')], { detached: true, stdio: 'ignore', windowsHide: true, cwd: P.root });
+  child.unref();
+}
+
+async function status() {
+  const alive = await request(socketPath(), 'status', 1500);
+  const st = alive ? JSON.parse(alive) : readJsonSafe(P.status, null);
+  if (!alive) console.log('Background process: not running (it starts with the next agent event)');
+  else console.log(`Background process: running (pid ${st.pid}, v${st.version})`);
+  if (!st || !st.updatedAt) { console.log('No status yet.'); return; }
+  console.log(`Discord: ${st.discord.connected ? 'connected' : 'not connected'}${st.discord.lastError ? ` (${st.discord.lastError})` : ''}`);
+  if (st.paused) console.log('Paused.');
+  if (!st.sessions.length) console.log('Sessions: none');
+  for (const s of st.sessions) {
+    const mark = s.key === st.selected ? '*' : ' ';
+    console.log(`${mark} ${s.key}  ${s.state}${s.activity && s.state === 'working' ? ` (${s.activity})` : ''}  project=${s.project || '-'}  model=${s.model || '-'}  since ${new Date(s.start).toLocaleTimeString()}`);
+  }
+  if (st.selected) console.log(`Shown: ${st.selected} (${st.reason})`);
+  if (st.activity) console.log(`Card: ${st.activity.details} | ${st.activity.state}`);
+  const pin = readJsonSafe(P.pin, null);
+  if (pin) console.log(`Pinned: ${pin.key || pin.tool}`);
+}
+
+async function doctor() {
+  const { scan } = require('./install');
+  const { candidatePaths } = require('./discord-ipc');
+  let ok = true;
+  const line = (good, msg, hint) => { if (!good) ok = false; console.log(`${good ? 'OK  ' : 'FAIL'} ${msg}${!good && hint ? `\n     → ${hint}` : ''}`); };
+  const major = Number(process.versions.node.split('.')[0]);
+  line(major >= 18, `Node.js ${process.version}`, 'install Node.js 18 or newer');
+  const sock = candidatePaths().find(p => p.startsWith('\\\\') || fs.existsSync(p));
+  line(!!sock, `Discord RPC socket ${sock ? 'found' : 'not found'}`, 'start the Discord desktop app (the browser version has no RPC); Flatpak/Snap: see README');
+  line(fs.existsSync(path.join(P.app, 'src', 'hook.js')), `app installed in ${P.app}`, 'run: ai-presence install');
+  const r = scan();
+  for (const t of r.tools) {
+    if (t.error) line(false, `${t.name}: ${t.file} cannot be parsed`, t.error);
+    else line(t.ours.length > 0, `${t.name}: hooks ${t.ours.length ? 'registered' : 'missing'} (${t.file})`, 'run: ai-presence install');
+    for (const l of t.legacy) line(false, `${t.name}: conflicting ${l.name}`, 'run: ai-presence install --migrate');
+  }
+  for (const l of r.legacy.installs) console.log(`WARN ${l.name} is installed in ${l.dir} (disable it: ai-presence install --migrate)`);
+  for (const f of r.legacy.autostart) console.log(`WARN login item of another presence: ${f}`);
+  console.log('NOTE Codex asks you to trust new hooks once: open /hooks in Codex and trust the "AI Presence" entries.');
+  console.log('NOTE Antigravity: run /hooks in agy to confirm the "ai-presence" hooks are loaded.');
+  const alive = await request(socketPath(), 'status', 1500);
+  console.log(`INFO background process ${alive ? 'running' : 'not running (starts with the next agent event)'}`);
+  const cfg = loadConfig();
+  if (!cfg.enabled) line(false, 'integration disabled', 'run: ai-presence enable');
+  if (cfg.pauseUntil > Date.now()) console.log(`INFO paused until ${new Date(cfg.pauseUntil).toLocaleString()}`);
+  process.exitCode = ok ? 0 : 1;
+}
+
+async function main(argv) {
+  const [cmd, ...rest] = argv;
+  const flags = new Set(rest.filter(a => a.startsWith('--')));
+  const args = rest.filter(a => !a.startsWith('--'));
+  const flag = name => { const f = rest.find(a => a.startsWith(`--${name}=`)); return f ? f.split('=').slice(1).join('=') : null; };
+  switch (cmd) {
+    case 'install': {
+      const { install } = require('./install');
+      const tools = flag('tools') ? flag('tools').split(',').map(s => s.trim()).filter(Boolean) : null;
+      const r = install({ migrate: flags.has('--migrate'), tools, log: m => console.log('  ' + m) });
+      console.log(`Installed to ${r.app}`);
+      for (const m of r.migrated) console.log(`  migrated: ${m}`);
+      for (const m of r.disabledLegacy) console.log(`  legacy: ${m}`);
+      for (const c of r.conflicts) console.log(`  CONFLICT: ${c}`);
+      for (const w of r.warnings) console.log(`  warning: ${w}`);
+      console.log('\nNext: restart open agent sessions so they load the hooks.');
+      console.log('  Codex: open /hooks once and trust the "AI Presence" entries.');
+      console.log('  Antigravity: run /hooks to confirm "ai-presence" is loaded.');
+      return;
+    }
+    case 'uninstall': {
+      const { uninstall } = require('./install');
+      const r = uninstall({ keepConfig: flags.has('--keep-config'), log: m => console.log('  ' + m) });
+      for (const w of r.warnings) console.log(`  warning: ${w}`);
+      console.log(`Uninstalled. Backups of the changed config files are in ${P.backups}`);
+      return;
+    }
+    case 'status': return status();
+    case 'doctor': return doctor();
+    case 'pin': {
+      const target = args[0];
+      if (!target) throw new Error('usage: ai-presence pin <claude|codex|antigravity|session-key|current>');
+      let pin;
+      if (target === 'current') {
+        const st = readJsonSafe(P.status, {});
+        if (!st || !st.selected) throw new Error('nothing is shown right now');
+        pin = { key: st.selected };
+      } else if (require('./adapters').get(target)) pin = { tool: target };
+      else pin = { key: target };
+      writeJson(P.pin, { ...pin, at: Date.now() });
+      await request(socketPath(), 'refresh', 800);
+      console.log(`Pinned ${pin.key || pin.tool}.`);
+      return;
+    }
+    case 'unpin': fs.rmSync(P.pin, { force: true }); await request(socketPath(), 'refresh', 800); console.log('Automatic selection.'); return;
+    case 'pause': {
+      const min = Number(args[0] || 60);
+      await editConfig(c => { c.pauseUntil = Date.now() + Math.max(1, min) * 60000; });
+      console.log(`Paused for ${min} minutes.`); return;
+    }
+    case 'resume': await editConfig(c => { c.pauseUntil = 0; }); console.log('Resumed.'); return;
+    case 'enable': await editConfig(c => { c.enabled = true; }); console.log('Enabled.'); return;
+    case 'disable': await editConfig(c => { c.enabled = false; }); console.log('Disabled (hooks stay installed but do nothing).'); return;
+    case 'set-app': {
+      const [tool, id] = args;
+      if (!tool || !id || !(require('./adapters').get(tool) || tool === 'generic')) throw new Error('usage: ai-presence set-app <claude|codex|antigravity|generic> <application-id|default>');
+      if (id !== 'default' && !/^\d{17,20}$/.test(id)) throw new Error('an application id is 17–20 digits (Discord Developer Portal → your app → Application ID)');
+      await editConfig(c => { c.applications = { ...(c.applications || {}), [tool]: id === 'default' ? '' : id }; });
+      console.log('Done.'); return;
+    }
+    case 'alias': if (args.length < 2) throw new Error('usage: ai-presence alias <project-folder> <shown name>'); await editConfig(c => { c.aliases = { ...(c.aliases || {}), [args[0]]: args.slice(1).join(' ') }; }); console.log('Done.'); return;
+    case 'hide': if (!args[0]) throw new Error('usage: ai-presence hide <project-folder>'); await editConfig(c => { c.hiddenProjects = [...new Set([...(c.hiddenProjects || []), args[0]])]; }); console.log('Done.'); return;
+    case 'unhide': await editConfig(c => { c.hiddenProjects = (c.hiddenProjects || []).filter(p => p !== args[0]); }); console.log('Done.'); return;
+    case 'project': await editConfig(c => { c.showProject = args[0] !== 'off'; }); console.log('Done.'); return;
+    case 'start': if (await request(socketPath(), 'status', 800)) console.log('Already running.'); else { startDaemon(); console.log('Started.'); } return;
+    case 'stop': console.log((await request(socketPath(), 'stop', 1500)) ? 'Stopped.' : 'Not running.'); return;
+    case 'demo': return require('./demo').run({ live: flags.has('--live') });
+    case 'logs': {
+      try { const t = fs.readFileSync(P.logFile, 'utf8').split('\n'); console.log(t.slice(-60).join('\n')); } catch { console.log('No log yet.'); }
+      return;
+    }
+    case 'version': case '--version': case '-v': console.log(require('../package.json').version); return;
+    case undefined: case 'help': case '--help': case '-h': console.log(HELP); return;
+    default: console.error(`Unknown command: ${cmd}\n`); console.log(HELP); process.exitCode = 2;
+  }
+}
+
+module.exports = { main };

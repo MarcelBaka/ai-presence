@@ -1,0 +1,15 @@
+{
+  "name": "ai-presence",
+  "version": "1.0.0",
+  "description": "One Discord Rich Presence for all your AI coding agents: Claude Code, Codex and Antigravity CLI. Detects which agent you are using, what it is doing and for how long.",
+  "license": "MIT",
+  "bin": { "ai-presence": "bin/ai-presence.js" },
+  "main": "src/daemon.js",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node bin/ai-presence.js demo"
+  },
+  "files": ["bin", "src", "assets", "README.md", "LICENSE"],
+  "keywords": ["discord", "rich-presence", "claude-code", "codex", "antigravity", "ai-agents"]
+}
