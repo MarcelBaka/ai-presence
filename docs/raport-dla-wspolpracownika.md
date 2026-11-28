@@ -71,7 +71,7 @@ przy `PreInvocation`.
 | Obszar | Stan |
 |---|---|
 | Testy automatyczne | 40/40 lokalnie (unit, 11 scenariuszy end-to-end z prawdziwymi procesami hooków i demona + atrapa Discorda, instalator w tymczasowym katalogu domowym, desktop z atrapą serwera Antigravity, demo) |
-| CI GitHub (Ubuntu/macOS/Windows × Node 18/20/22) | pierwszy przebieg: Ubuntu i Windows zielone, macOS 5 błędów (przestarzały snapshot procesów) — naprawione w `f83653c`, sprawdź zakładkę Actions |
+| CI GitHub (Ubuntu/macOS/Windows × Node 18/20/22) | ✅ wszystkie 9 zadań zielone od `8ccd807` (wcześniej na macOS: przestarzały snapshot procesów — naprawione w `f83653c`; wyścig w teście 7 — naprawiony w `8ccd807`) |
 | Claude Code na żywo | ✅ Claude Code 2.1.332: SessionStart → Thinking → Running commands → prawdziwe tokeny → Waiting → wyczyszczenie przy SessionEnd |
 | Prawdziwy klient Discord | ❌ tylko atrapa mówiąca tym samym protokołem |
 | Prawdziwy Codex / agy | ❌ nie było ich w środowisku; formaty z implementacji referencyjnych |

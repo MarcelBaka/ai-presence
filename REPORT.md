@@ -81,8 +81,8 @@ The timer stayed the same across all of them. Owner detection resolved the real 
   and hook formats come from the reference implementations above and are covered by fixtures.
 - **macOS and Windows.** The code paths exist (`ps` parser is unit-tested; Windows uses named pipes,
   CIM process query, 8.3 short paths for agy, and a PowerShell `commandWindows` for Codex). The test
-  suite skips its Unix-socket scenarios on Windows. CI is configured for ubuntu/macos/windows ×
-  Node 18/20/22 (`.github/workflows/test.yml`) but has not run yet.
+  suite skips its Unix-socket scenarios on Windows. CI (ubuntu/macos/windows ×
+  Node 18/20/22) passes on all 9 jobs since `8ccd807`; that runs the unit and install tests on all three, and the Unix-socket scenarios on Linux and macOS.
 - **Antigravity desktop** was tested only against a fake server built from Raxu14's code and test. The
   API is undocumented. The Antigravity CLI token lookup through the server is a guess at shared
   infrastructure; if it does not apply, agy shows no tokens, as before.
