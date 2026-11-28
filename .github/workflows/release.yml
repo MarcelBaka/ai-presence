@@ -2,6 +2,11 @@ name: release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (must match package.json), e.g. 1.0.0'
+        required: true
 permissions:
   contents: write
 jobs:
@@ -12,11 +17,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Resolve the tag
+        run: |
+          V="${{ github.event.inputs.version }}"
+          if [ -z "$V" ]; then V="${GITHUB_REF_NAME#v}"; fi
+          P="$(node -p "require('./package.json').version")"
+          if [ "$V" != "$P" ]; then echo "version $V does not match package.json $P"; exit 1; fi
+          echo "TAG=v$V" >> "$GITHUB_ENV"
       - run: npm test
       - run: node tools/build-release.js dist
-      - name: Upload the installers to the release
+      - name: Release notes from CHANGELOG.md
+        run: node -e "const v=process.env.TAG.slice(1);const c=require('fs').readFileSync('CHANGELOG.md','utf8');const m=c.split(/^## /m).find(s=>s.startsWith(v));require('fs').writeFileSync('notes.md',(m?m.split('\n').slice(1).join('\n').trim():'')+'\n\nInstall: download the ZIP for your system, unzip it and run install-windows.cmd / install-macos.command / install-linux.sh (Node.js 18+). Checksums: SHA256SUMS.txt.')"
+      - name: Create the release and upload the installers
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "AI Presence ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md
-          gh release upload "$GITHUB_REF_NAME" dist/*.zip dist/SHA256SUMS.txt --clobber
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "AI Presence ${TAG#v}" --notes-file notes.md
+          gh release upload "$TAG" dist/*.zip dist/SHA256SUMS.txt --clobber
