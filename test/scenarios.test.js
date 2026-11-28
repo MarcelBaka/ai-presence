@@ -117,8 +117,8 @@ test('7. Antigravity: official hooks, stdout exactly {}, no tokens invented', op
       const r = await w.hook('antigravity', ev, { ...base, invocationNum: 1 }, o.pid);
       assert.equal(r.out, '{}'); assert.equal(r.code, 0);
     }
-    let a = await w.fake.waitFor(x => x && x.details === 'Antigravity · docs');
-    assert.equal(a.state, 'Thinking');
+    // SessionStart may publish "Waiting for input" first (slower hooks on macOS); the prompt must follow
+    let a = await w.fake.waitFor(x => x && x.details === 'Antigravity · docs' && x.state === 'Thinking');
     fs.appendFileSync(t, JSON.stringify({ step_index: 1, type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'run_command', args: {} }] }) + '\n');
     assert.equal((await w.hook('antigravity', 'PostInvocation', { ...base, invocationNum: 1 }, o.pid)).out, '{}');
     a = await w.fake.waitFor(x => x && x.state === 'Running commands');
