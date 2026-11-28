@@ -1,7 +1,7 @@
 # AI Presence
 
 **One Discord Rich Presence for all your AI coding agents.** Install once and Discord shows which
-agent you are using right now (**Claude Code**, **Codex** or **Antigravity CLI**), the project,
+agent you are using right now (**Claude Code**, **Codex**, **Antigravity CLI** or the **Antigravity desktop app**), the project,
 what the agent is doing, how long the session has run, and (where the agent records it) the real
 token usage and an estimated cost.
 
@@ -33,22 +33,34 @@ disappears.
 
 ## Capabilities by agent
 
-| | Claude Code | Codex (CLI / IDE / app) | Antigravity CLI (`agy`) |
-|---|---|---|---|
-| Integration | hooks in `~/.claude/settings.json` | hooks in `~/.codex/hooks.json` | hooks in `~/.gemini/config/hooks.json` |
-| One-time step after install | restart open sessions | trust the hooks once in `/hooks` | check `/hooks` lists `ai-presence` |
-| Session start / end | ✅ SessionStart / SessionEnd | ✅ SessionStart / SessionEnd | ✅ SessionStart; end by process exit |
-| Prompt detected (moves the card) | ✅ UserPromptSubmit | ✅ UserPromptSubmit | ✅ first PreInvocation of a turn (read from the transcript) |
-| Live activity (editing, running, reading…) | ✅ before each tool (PreToolUse) | ✅ before each tool (PreToolUse) | ✅ when the model asks for tools (PostInvocation); PreToolUse is deliberately **not** used, see below |
-| Waiting for input | ✅ Stop | ✅ Stop | ✅ Stop |
-| Needs approval | ✅ Notification `permission_prompt` | ✅ PermissionRequest | ❌ no hook signal |
-| Real token usage | ✅ transcript, dedup by `message.id`, subagents included | ✅ rollout `token_count`, totals differenced, dedup by `response_id` | ❌ not recorded by agy, so **none shown** (never estimated) |
-| Estimated cost | ✅ API list prices | ✅ API list prices | ❌ |
-| Model on the card | ✅ | ✅ | ✅ (`modelName`) |
-| Crash detection (no end event) | ✅ owner PID + start time | ✅ | ✅ |
+| | Claude Code | Codex (CLI / IDE / app) | Antigravity CLI (`agy`) | Antigravity desktop (IDE) |
+|---|---|---|---|---|
+| Integration | hooks in `~/.claude/settings.json` | hooks in `~/.codex/hooks.json` | hooks in `~/.gemini/config/hooks.json` | local language server, read-only (no hooks exist) |
+| One-time step after install | restart open sessions | trust the hooks once in `/hooks` | check `/hooks` lists `ai-presence` | none (login item added automatically) |
+| Session start / end | ✅ SessionStart / SessionEnd | ✅ SessionStart / SessionEnd | ✅ SessionStart; end by process exit | ✅ app running / closed |
+| Prompt detected (moves the card) | ✅ UserPromptSubmit | ✅ UserPromptSubmit | ✅ first PreInvocation of a turn (read from the transcript) | ✅ new user step; opening a conversation also counts |
+| Live activity (editing, running, reading…) | ✅ before each tool (PreToolUse) | ✅ before each tool (PreToolUse) | ✅ when the model asks for tools (PostInvocation); PreToolUse is deliberately **not** used, see below | ✅ current step type |
+| Waiting for input | ✅ Stop | ✅ Stop | ✅ Stop | ✅ |
+| Needs approval | ✅ Notification `permission_prompt` | ✅ PermissionRequest | ❌ no hook signal | ✅ step waiting |
+| Real token usage | ✅ transcript, dedup by `message.id`, subagents included | ✅ rollout `token_count`, totals differenced, dedup by `response_id` | ⚠️ only when the local Antigravity server knows the conversation, otherwise **none shown** (never estimated) | ✅ per-response usage from the server |
+| Estimated cost | ✅ API list prices | ✅ API list prices | ❌ | ❌ (no public price list); weekly limit % and plan in the tooltip instead |
+| Model on the card | ✅ | ✅ | ✅ (`modelName`) | ✅ |
+| Crash detection (no end event) | ✅ owner PID + start time | ✅ | ✅ | ✅ server process |
 
 The timer starts when the session opens and survives Discord restarts, daemon restarts and
 `/clear` (the same process keeps its timer). A resumed session that runs in a new process starts a new timer.
+
+### Antigravity desktop
+
+The Antigravity desktop app (IDE) has no hooks. Its own language server runs locally and publishes
+its port in `~/.gemini/antigravity/daemon/hub_*.json`, and AI Presence reads it with read-only
+calls on `127.0.0.1`: which conversation is running, the last steps, the project name, the real
+token usage, the model, the plan name and the weekly / 5-hour limits. Because nothing starts the
+background process from the app, the installer adds a **login item** (`--resident` mode) when
+Antigravity desktop is installed (`ai-presence autostart on|off`). The local API is undocumented: if
+an Antigravity update changes it, the desktop card disappears (no guessing) and `doctor` says so.
+This part is adapted from [Raxu14/antigravity-discord-presence](https://github.com/Raxu14/antigravity-discord-presence)
+(MIT). `install --migrate` turns that plugin off (`"enabled": false` in its config).
 
 ## Install
 
@@ -182,9 +194,11 @@ The daemon, selection, Discord card and installer are shared. See
 
 ## Known limits
 
-- **Antigravity: no token count.** agy does not write readable token usage, and its conversations
-  are binary protobuf. Tokens are never estimated, so none are shown. If a future agy transcript
-  carries explicit usage counters, they are counted automatically.
+- **Antigravity CLI: token count only via the local server.** agy writes no readable usage. Tokens
+  are shown only if the Antigravity language server answers for that conversation id. That is
+  untested with a real agy, so it may never apply. Otherwise none are shown; nothing is estimated.
+- **Antigravity desktop relies on an undocumented local API.** It is read-only, and the card goes
+  away rather than guessing when the API changes.
 - **Antigravity activity shows when the model asks for tools.** We do not register `PreToolUse`.
   An agy `PreToolUse` hook must return a decision, and agy treats "allow" as auto-approval, which
   would silently skip your permission prompts.

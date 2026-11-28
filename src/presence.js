@@ -32,11 +32,14 @@ function projectRoot(cwd) {
   return res;
 }
 
-function projectName(cwd, cfg) {
-  if (!cfg.showProject || !cwd) return null;
-  const root = projectRoot(cwd);
-  const base = path.basename(root || '');
-  if (!base || root === path.parse(root).root) return null;
+function projectName(cwd, cfg, reported = null) {
+  if (!cfg.showProject || (!cwd && !reported)) return null;
+  let base;
+  if (cwd) {
+    const root = projectRoot(cwd);
+    base = path.basename(root || '');
+    if (!base || root === path.parse(root).root) return null;
+  } else base = reported;
   if ((cfg.hiddenProjects || []).some(h => String(h).toLowerCase() === base.toLowerCase())) return null;
   const alias = cfg.aliases && Object.prototype.hasOwnProperty.call(cfg.aliases, base) ? cfg.aliases[base] : null;
   const name = typeof alias === 'string' ? alias : base;
@@ -68,10 +71,11 @@ function displayState(s, cfg, now) {
 
 // session: registry record; usage: totals() of its reader or null; others: number of other live sessions.
 function build(session, usage, cfg, { now = Date.now(), others = 0 } = {}) {
+  usage = usage || null;
   const adapter = adapters.get(session.tool);
   const toolName = adapter ? adapter.displayName : session.tool;
   const state = displayState(session, cfg, now);
-  const project = projectName(session.cwd, cfg);
+  const project = projectName(session.cwd, cfg, session.project);
 
   const stateParts = [];
   if (state === 'working') stateParts.push(cfg.showActivity !== false && ACTIVITY_LABEL[session.activity] ? ACTIVITY_LABEL[session.activity] : STATE_TEXT.working);
@@ -86,6 +90,8 @@ function build(session, usage, cfg, { now = Date.now(), others = 0 } = {}) {
 
   const model = cfg.showModel !== false ? prettyModel((usage && usage.model) || session.model) : null;
   const tip = [toolName, model, usage && usage.effort ? `${usage.effort} effort` : null].filter(Boolean);
+  if (usage && usage.plan) tip.push(`${usage.plan} plan`);
+  if (usage && usage.quota && usage.quota.weekly) tip.push(`weekly limit ${Math.round(usage.quota.weekly.used * 100)}% used`);
   if (others > 0) tip.push(`+${others} more session${others > 1 ? 's' : ''}`);
 
   const activity = {

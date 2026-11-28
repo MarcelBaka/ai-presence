@@ -19,10 +19,13 @@ const presence = require('./presence');
 const proc = require('./proc');
 const { DiscordIPC } = require('./discord-ipc');
 const { listenExclusive, release } = require('./singleton');
+const { AntigravityDesktop } = require('./sources/antigravity-desktop');
 
 const TICK = Number(process.env.AIP_TICK_MS) || 2000;
 const MIN_PUBLISH_MS = process.env.AIP_MIN_PUBLISH_MS !== undefined ? Number(process.env.AIP_MIN_PUBLISH_MS) : 4000;
 const VERSION = require('../package.json').version;
+// --resident: started by the login item (Antigravity desktop has no hooks), never exits when idle.
+const RESIDENT = process.argv.includes('--resident');
 
 class Daemon {
   constructor() {
@@ -40,6 +43,8 @@ class Daemon {
     this.started = Date.now();
     this.publishCount = 0;
     this.lastError = null;
+    this.desktop = new AntigravityDesktop();
+    this.desktopBusy = false; this.desktopAt = 0;
   }
 
   // ---- events --------------------------------------------------------------------------------
@@ -71,6 +76,29 @@ class Daemon {
     if (tool && sessionId) try { fs.rmSync(path.join(P.root, 'state', 'owners', `${tool}-${sessionId}.json`), { force: true }); } catch {}
   }
 
+  // ---- polled sources (Antigravity desktop has no hooks) ---------------------------------------
+  async pollSources() {
+    if (this.cfg.antigravityDesktop === false || this.desktopBusy) return false;
+    if (Date.now() - this.desktopAt < Math.max(TICK, Number(process.env.AIP_POLL_MS) || 3000)) return false;
+    this.desktopBusy = true; this.desktopAt = Date.now();
+    try {
+      const agy = this.registry.live().filter(s => s.tool === 'antigravity');
+      const desktopKey = this.desktop.current ? `antigravity:${this.desktop.current.id}` : null;
+      const cliIds = agy.filter(s => s.key !== desktopKey).map(s => s.sessionId);
+      const skip = (id, owner) => { const s = this.registry.get(`antigravity:${id}`); return !!(s && s.owner && owner && s.owner.pid !== owner.pid); };
+      const events = await this.desktop.poll({ cliIds, skip });
+      let changed = false;
+      for (const raw of events) {
+        const ev = normalize(raw);
+        if (!ev) continue;
+        changed = this.registry.apply(ev) || changed;
+        if (ev.type === 'session_end') this.forget(`${ev.tool}:${ev.sessionId}`);
+      }
+      return changed;
+    } catch (e) { log('antigravity desktop poll failed', e.message); return false; }
+    finally { this.desktopBusy = false; }
+  }
+
   // ---- liveness ------------------------------------------------------------------------------
   aliveFn() {
     const linux = process.platform === 'linux' && !process.env.AIP_PROC_PLATFORM;
@@ -95,6 +123,7 @@ class Daemon {
 
   // ---- usage ---------------------------------------------------------------------------------
   usageFor(s) {
+    if (s.tool === 'antigravity') { const u = this.desktop.usage(s.sessionId); if (u) return u; }
     const adapter = adapters.get(s.tool);
     if (!adapter || !s.transcript) return null;
     let r = this.readers.get(s.key);
@@ -194,11 +223,11 @@ class Daemon {
   writeStatus(c, paused) {
     const sessions = (c.live || []).map(s => ({
       key: s.key, tool: s.tool, state: presence.displayState(s, this.cfg, Date.now()), activity: s.activity,
-      project: presence.projectName(s.cwd, this.cfg), model: s.model, start: s.start,
+      project: presence.projectName(s.cwd, this.cfg, s.project), model: s.model, start: s.start,
       lastInteraction: s.lastInteraction, ownerPid: s.owner ? s.owner.pid : null,
     }));
     const status = {
-      version: VERSION, pid: process.pid, startedAt: this.started, updatedAt: Date.now(), paused: !!paused,
+      version: VERSION, pid: process.pid, resident: RESIDENT, startedAt: this.started, updatedAt: Date.now(), paused: !!paused,
       discord: { connected: !!(this.discord && this.discord.ready), app: this.discordApp, lastError: this.lastError, published: this.publishCount },
       selected: c.session ? c.session.key : null, reason: this.lastReason,
       activity: c.activity || null,
@@ -211,11 +240,12 @@ class Daemon {
 
   async tick() {
     const a = this.consumeInbox();
+    await this.pollSources();
     const b = this.prune();
     if (this.registry.live().length) this.emptySince = 0;
     else if (!this.emptySince) this.emptySince = Date.now();
     await this.publish();
-    if (this.emptySince && Date.now() - this.emptySince > this.cfg.exitAfterIdleMinutes * 60000) {
+    if (!RESIDENT && this.emptySince && Date.now() - this.emptySince > this.cfg.exitAfterIdleMinutes * 60000) {
       log('no sessions for a while, exiting');
       await this.shutdown();
     }

@@ -18,7 +18,7 @@ function blank(ev) {
   return {
     key: keyOf(ev.tool, ev.sessionId), tool: ev.tool, sessionId: ev.sessionId,
     owner: ev.owner || null, hookPpid: ev.hookPpid || null,
-    opened: ev.at, start: ev.at, cwd: null, transcript: null, model: null, turn: null,
+    opened: ev.at, start: ev.startAt || ev.at, cwd: null, transcript: null, model: null, turn: null,
     state: 'waiting', activity: null, stateAt: 0, turnEndAt: 0,
     lastInteraction: 0, lastPrompt: 0, lastEvent: ev.at, ended: 0,
   };
@@ -61,7 +61,7 @@ class Registry {
     } else if ((isStart || ev.type === 'prompt') && ev.owner && (!s.owner || s.owner.pid !== ev.owner.pid || Math.abs(s.owner.start - ev.owner.start) > 1000)) {
       // Resumed in another process (or the old PID was reused): this is a new run of the session.
       s.owner = ev.owner;
-      s.start = ev.at;
+      s.start = ev.startAt || ev.at;
       s.opened = ev.at;
       s.state = 'waiting'; s.activity = null; s.stateAt = ev.at;
     }
@@ -69,6 +69,7 @@ class Registry {
     if (ev.hookPpid) s.hookPpid = ev.hookPpid;
     s.lastEvent = Math.max(s.lastEvent, ev.at);
     if (ev.cwd) s.cwd = ev.cwd;
+    if (ev.project) s.project = ev.project;
     if (ev.transcript) s.transcript = ev.transcript;
     if (ev.model) s.model = ev.model;
 

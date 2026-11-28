@@ -82,6 +82,12 @@ function legacyInstalls() {
   if (fs.existsSync(path.join(claudeDir, 'cli.js'))) found.push({ name: 'claude-code-discord-presence', dir: claudeDir, disable: [path.join(claudeDir, 'cli.js'), 'disable'] });
   const codexRoot = process.env.CODEX_PRESENCE_HOME || (windows && process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Codex Discord Presence') : path.join(process.env.XDG_DATA_HOME || path.join(h, '.local', 'share'), 'codex-discord-presence'));
   if (fs.existsSync(path.join(codexRoot, 'launch.cjs'))) found.push({ name: 'codex-discord-presence', dir: codexRoot, disable: [path.join(codexRoot, 'launch.cjs'), 'disable'] });
+  // Raxu14/antigravity-discord-presence: a resident poller (no hooks) with its own login item.
+  const agdp = process.env.AGDP_DATA_DIR || (windows
+    ? path.join(process.env.LOCALAPPDATA || path.join(h, 'AppData', 'Local'), 'Antigravity Discord Presence')
+    : process.platform === 'darwin' ? path.join(h, 'Library', 'Application Support', 'antigravity-discord-presence')
+      : path.join(process.env.XDG_DATA_HOME || path.join(h, '.local', 'share'), 'antigravity-discord-presence'));
+  if (fs.existsSync(path.join(agdp, 'config.json')) || fs.existsSync(path.join(agdp, 'status.json'))) found.push({ name: 'antigravity-discord-presence', dir: agdp, configFile: path.join(agdp, 'config.json') });
   // login items that start other presences
   const dirs = [path.join(h, 'Library', 'LaunchAgents'), path.join(process.env.XDG_CONFIG_HOME || path.join(h, '.config'), 'autostart')];
   if (process.env.APPDATA) dirs.push(path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup'));
@@ -181,6 +187,15 @@ function install(opts = {}) {
   const legacy = legacyInstalls();
   if (opts.migrate) {
     for (const l of legacy.installs) {
+      if (l.configFile) {
+        // It re-reads config.json every few seconds: enabled:false makes it clear its card. Reversible.
+        try {
+          const cur = readJsonSafe(l.configFile, {}) || {};
+          if (cur.enabled !== false) { backup(l.configFile, 'legacy'); writeConfig(l.configFile, { ...cur, enabled: false }); }
+          result.disabledLegacy.push(`${l.name}: set "enabled": false in ${l.configFile}; remove its login item / run its "uninstall" when you like`);
+        } catch (e) { result.warnings.push(`${l.name}: could not disable it: ${e.message}`); }
+        continue;
+      }
       try {
         const r = spawnSync(nodePath(), l.disable, { timeout: 8000, encoding: 'utf8', windowsHide: true });
         result.disabledLegacy.push(`${l.name}: ran "${path.basename(l.disable[0])} disable" (${r.status === 0 ? 'ok' : 'exit ' + r.status}); uninstall it later with its own uninstaller`);
@@ -189,6 +204,14 @@ function install(opts = {}) {
   } else {
     for (const l of legacy.installs) result.conflicts.push(`${l.name} is installed in ${l.dir} – it will compete for the Discord card. Run "ai-presence install --migrate" to disable it.`);
   }
+  // Antigravity desktop has no hooks: a login item starts the daemon. On by default when the
+  // desktop app is installed; `autostart: true|false` forces it.
+  const autostart = require('./autostart');
+  const wantAuto = opts.autostart === undefined ? autostart.antigravityDesktopPresent() : !!opts.autostart;
+  if (wantAuto) { result.autostart = autostart.set(true); say(`Login item: ${result.autostart} (Antigravity desktop has no hooks)`); }
+  else if (opts.autostart === false) autostart.set(false);
+  manifest.autostart = wantAuto;
+
   for (const f of legacy.autostart) result.warnings.push(`login item of another presence found: ${f} – remove it to stop it from starting at sign-in`);
   writeJson(P.manifest, manifest);
   return result;
@@ -212,6 +235,7 @@ function uninstall(opts = {}) {
     entry.changed = true;
     say(`${a.displayName}: hooks removed (${file})`);
   }
+  try { const f = require('./autostart').entry().file; if (fs.existsSync(f)) { require('./autostart').set(false); say(`Login item removed: ${f}`); } } catch (e) { result.warnings.push(`could not remove the login item: ${e.message}`); }
   if (!opts.keepData) {
     // remove the app and runtime state; keep backups/ so earlier configs can still be restored
     for (const item of ['app', 'state', 'logs', 'install-manifest.json', 'config.json']) {

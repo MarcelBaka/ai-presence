@@ -11,8 +11,10 @@ const HELP = `AI Presence – one Discord Rich Presence for Claude Code, Codex a
 
 Usage: ai-presence <command>
 
-  install [--migrate] [--tools=claude,codex,antigravity]
-                       register the hooks (once). --migrate replaces other Discord presences
+  install [--migrate] [--tools=claude,codex,antigravity] [--autostart|--no-autostart]
+                       register the hooks (once). --migrate replaces other Discord presences.
+                       A login item is added automatically when Antigravity desktop is installed
+  autostart on|off     login item that keeps the background process running (Antigravity desktop)
   uninstall [--keep-config]
                        remove our hooks and files (config backups are kept)
   status               what is shown on Discord right now and why
@@ -79,7 +81,13 @@ async function doctor() {
   for (const l of r.legacy.installs) console.log(`WARN ${l.name} is installed in ${l.dir} (disable it: ai-presence install --migrate)`);
   for (const f of r.legacy.autostart) console.log(`WARN login item of another presence: ${f}`);
   console.log('NOTE Codex asks you to trust new hooks once: open /hooks in Codex and trust the "AI Presence" entries.');
-  console.log('NOTE Antigravity: run /hooks in agy to confirm the "ai-presence" hooks are loaded.');
+  console.log('NOTE Antigravity CLI: run /hooks in agy to confirm the "ai-presence" hooks are loaded.');
+  const auto = require('./autostart');
+  if (auto.antigravityDesktopPresent()) {
+    const hubs = require('./sources/antigravity-desktop').findHubs().filter(h => h.desktop);
+    console.log(`INFO Antigravity desktop: installed, ${hubs.length ? 'running (local language server found)' : 'not running'}`);
+    line(auto.isOn(), 'login item for Antigravity desktop', 'run: ai-presence autostart on (Antigravity desktop has no hooks)');
+  }
   const alive = await request(socketPath(), 'status', 1500);
   console.log(`INFO background process ${alive ? 'running' : 'not running (starts with the next agent event)'}`);
   const cfg = loadConfig();
@@ -97,7 +105,8 @@ async function main(argv) {
     case 'install': {
       const { install } = require('./install');
       const tools = flag('tools') ? flag('tools').split(',').map(s => s.trim()).filter(Boolean) : null;
-      const r = install({ migrate: flags.has('--migrate'), tools, log: m => console.log('  ' + m) });
+      const autostart = flags.has('--autostart') ? true : flags.has('--no-autostart') ? false : undefined;
+      const r = install({ migrate: flags.has('--migrate'), tools, autostart, log: m => console.log('  ' + m) });
       console.log(`Installed to ${r.app}`);
       for (const m of r.migrated) console.log(`  migrated: ${m}`);
       for (const m of r.disabledLegacy) console.log(`  legacy: ${m}`);
@@ -152,6 +161,13 @@ async function main(argv) {
     case 'hide': if (!args[0]) throw new Error('usage: ai-presence hide <project-folder>'); await editConfig(c => { c.hiddenProjects = [...new Set([...(c.hiddenProjects || []), args[0]])]; }); console.log('Done.'); return;
     case 'unhide': await editConfig(c => { c.hiddenProjects = (c.hiddenProjects || []).filter(p => p !== args[0]); }); console.log('Done.'); return;
     case 'project': await editConfig(c => { c.showProject = args[0] !== 'off'; }); console.log('Done.'); return;
+    case 'autostart': {
+      const a = require('./autostart');
+      if (args[0] !== 'on' && args[0] !== 'off') { console.log(`Login item: ${a.isOn() ? 'on' : 'off'} (${a.entry().file})`); return; }
+      console.log(`${args[0] === 'on' ? 'Created' : 'Removed'} ${a.set(args[0] === 'on')}`);
+      if (args[0] === 'on' && !(await request(socketPath(), 'status', 800))) { const c = spawn(process.execPath, [path.join(__dirname, 'daemon.js'), '--resident'], { detached: true, stdio: 'ignore', windowsHide: true }); c.unref(); }
+      return;
+    }
     case 'start': if (await request(socketPath(), 'status', 800)) console.log('Already running.'); else { startDaemon(); console.log('Started.'); } return;
     case 'stop': console.log((await request(socketPath(), 'stop', 1500)) ? 'Stopped.' : 'Not running.'); return;
     case 'demo': return require('./demo').run({ live: flags.has('--live') });

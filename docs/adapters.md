@@ -107,3 +107,21 @@ text length.
   `src/services/integrations/AntigravityCliHooksInstaller.ts`, verified there against agy 1.2.1–1.4.9),
   and the official page <https://antigravity.google/docs/hooks/> (hook file locations, event list,
   `/hooks`).
+
+### Antigravity desktop (`src/sources/antigravity-desktop.js`, a polled source)
+- No hooks exist, so the daemon polls the app's own language server. Its port and a local CSRF
+  token are in `~/.gemini/antigravity/daemon/hub_<port>.json`, and only `127.0.0.1` is contacted.
+  Connect-JSON POSTs to `exa.language_server_pb.LanguageServerService/<Method>`.
+- Read-only methods: `GetAllCascadeTrajectories` (run status, last view time, project id),
+  `GetCascadeTrajectorySteps` (last steps → activity / approval), `ReadProject` (project name),
+  `GetCascadeTrajectoryGeneratorMetadata` (real per-response `inputTokens`/`outputTokens`, read
+  incrementally by offset), `RetrieveUserQuotaSummary` (weekly / 5-hour limits),
+  `GetUserStatus` (plan name only; name and email are never read).
+- It emits the same events as a hook adapter. `session_start` is dated at the moment the user last
+  viewed the conversation, `focus` when they view it again, and `prompt` for a new
+  `USER_INPUT` step. So a conversation working in the background never steals the card, and opening
+  it does. The owner is the language server process, so the session ends when the app closes.
+- When a conversation id is already owned by Antigravity CLI hooks, the source only adds token usage
+  for it and sends no state events.
+- Started by a login item (`daemon.js --resident`), because the app cannot start the daemon.
+- Source: Raxu14/antigravity-discord-presence @ `9cddb3c` (MIT), adapted to the common event model.

@@ -30,6 +30,7 @@ const TYPES = Object.freeze([
   'approval',      // the agent waits for the user to approve something
   'turn_end',      // the agent finished its turn and waits for the next prompt
   'cwd',           // the working directory changed
+  'focus',         // the user opened / switched to this session (no state change)
   'session_end',   // the session was closed
 ]);
 
@@ -37,7 +38,7 @@ const ACTIVITIES = Object.freeze(['thinking', 'edit', 'read', 'search', 'run', '
 
 // Events that mean the human did something in this session right now. Only these may move the
 // Discord card to a different session; agent activity alone never steals the card.
-const INTERACTIONS = new Set(['session_start', 'prompt']);
+const INTERACTIONS = new Set(['session_start', 'prompt', 'focus']);
 
 function isAbs(p) { return typeof p === 'string' && p.length < 4096 && path.isAbsolute(p); }
 
@@ -55,11 +56,14 @@ function normalize(ev) {
   if (isAbs(ev.cwd)) out.cwd = ev.cwd;
   if (isAbs(ev.transcript)) out.transcript = ev.transcript;
   const model = safeText(ev.model, 80); if (model) out.model = model;
+  const project = safeText(ev.project, 64); if (project) out.project = project; // name reported by the app itself
   if (ev.type === 'tool') out.activity = ACTIVITIES.includes(ev.activity) ? ev.activity : 'tool';
   const turn = safeId(ev.turn); if (turn) out.turn = turn;
   const source = safeId(ev.source); if (source) out.source = source;
   if (validOwner(ev.owner)) out.owner = { pid: ev.owner.pid, start: ev.owner.start };
   if (Number.isSafeInteger(ev.hookPpid) && ev.hookPpid > 0) out.hookPpid = ev.hookPpid;
+  // timer start for a session created by this event (polled sources know when the app started)
+  if (Number.isFinite(ev.startAt) && ev.startAt > 0 && ev.startAt <= out.at) out.startAt = Math.floor(ev.startAt);
   return out;
 }
 

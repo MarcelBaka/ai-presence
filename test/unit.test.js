@@ -176,6 +176,10 @@ test('presence: card content, privacy, aliases, hidden projects', () => {
   assert.equal(presence.build(sess('antigravity:z', { state: 'waiting' }), { available: false, tokens: 0 }, cfg).activity.state, 'Waiting for input');
   const idle = presence.build(sess('codex:i', { state: 'waiting', stateAt: 0, opened: 0 }), null, { ...cfg, idleAfterMinutes: 1 }, { now: 120000 });
   assert.equal(idle.state, 'idle');
+  const desk = presence.build(sess('antigravity:d', { state: 'working', activity: 'edit', project: 'my-app' }), { available: true, tokens: 1234, cost: 0, priced: false, model: 'Gemini Test', plan: 'Pro', quota: { weekly: { used: 0.23 } } }, { ...cfg, assetBaseUrl: 'https://x.test' }).activity;
+  assert.equal(desk.details, 'Antigravity · my-app');
+  assert.equal(desk.state, 'Editing files · 1.2k tokens');
+  assert.equal(desk.assets.large_text, 'Antigravity · Gemini Test · Pro plan · weekly limit 23% used');
   assert.equal(presence.prettyModel('gpt-6.2-sol'), 'GPT-6.2 Sol');
   assert.equal(presence.prettyModel('gpt-5.3-codex'), 'GPT-5.3 Codex');
   assert.equal(presence.prettyModel('gemini-3-pro'), 'Gemini 3 Pro');
