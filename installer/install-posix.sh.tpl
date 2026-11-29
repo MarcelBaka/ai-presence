@@ -51,6 +51,8 @@ echo
 "$NODE" "$CLI" doctor
 echo
 echo "Done. Restart open Claude Code / Codex / agy sessions so they load the hooks."
-echo "  Codex: open /hooks once and trust the \"AI Presence\" entries."
+echo "  Codex: start the Codex CLI in a terminal (codex) once and choose \"Trust all and continue\""
+echo "         on the \"Hooks need review\" screen - until then Codex skips the hooks silently."
+echo "         \"doctor\" above shows whether they are trusted."
 echo "Status at any time: '$NODE' '$CLI' status"
 finish 0
