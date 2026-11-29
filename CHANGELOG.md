@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.3 – 2026-11-29
 
 - The installers ended with the old "Codex: open /hooks once" hint; they now say to choose
   "Trust all and continue" in the Codex CLI, like `install` and `doctor`.
