@@ -48,7 +48,29 @@ function set(on) {
   return e.file;
 }
 
-// Antigravity desktop is installed (its data directory exists).
-function antigravityDesktopPresent() { return fs.existsSync(path.join(home(), '.gemini', 'antigravity')); }
+// Where the Antigravity desktop app (the IDE) is installed. Its data directory
+// ~/.gemini/antigravity is NOT used: it stays behind after an uninstall, so it said "installed"
+// on machines without the app. AIP_AGY_DESKTOP_APP (path list) replaces the defaults.
+function antigravityDesktopCandidates() {
+  if (process.env.AIP_AGY_DESKTOP_APP !== undefined) return process.env.AIP_AGY_DESKTOP_APP.split(path.delimiter).filter(Boolean);
+  const h = home();
+  const platform = process.env.AIP_PROC_PLATFORM || process.platform;
+  if (platform === 'win32') {
+    const local = process.env.LOCALAPPDATA || path.join(h, 'AppData', 'Local');
+    const machine = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean);
+    return [path.join(local, 'Programs', 'Antigravity', 'Antigravity.exe'), ...machine.map(p => path.join(p, 'Antigravity', 'Antigravity.exe'))];
+  }
+  if (platform === 'darwin') return ['/Applications/Antigravity.app', path.join(h, 'Applications', 'Antigravity.app')];
+  // Linux: the app directories of the .deb/.rpm/tarball/snap packages (not a bare `antigravity`
+  // on PATH, which could be something else).
+  return ['/usr/share/antigravity/antigravity', '/opt/Antigravity/antigravity', '/opt/antigravity/antigravity', '/snap/antigravity/current', path.join(h, '.local', 'share', 'antigravity', 'antigravity')];
+}
 
-module.exports = { entry, set, isOn, antigravityDesktopPresent, LABEL };
+// Antigravity desktop is installed: its executable exists, or it is running right now (a live
+// local language server of the desktop app – covers installs in other folders).
+function antigravityDesktopPresent() {
+  if (antigravityDesktopCandidates().some(f => fs.existsSync(f))) return true;
+  try { return require('./sources/antigravity-desktop').findHubs().some(hub => hub.desktop); } catch { return false; }
+}
+
+module.exports = { entry, set, isOn, antigravityDesktopPresent, antigravityDesktopCandidates, LABEL };

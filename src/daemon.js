@@ -229,10 +229,17 @@ class Daemon {
     } catch (e) { this.lastError = e.message; log('SET_ACTIVITY failed', e.message); }
   }
 
+  // The model the transcript says answered last (what the card shows), else what a hook reported.
+  // Claude Code's hooks carry no model except on SessionStart (and not always there).
+  modelOf(s) {
+    const r = this.readers.get(s.key);
+    return (r && r.reader && typeof r.reader.model === 'string' && r.reader.model) || s.model || null;
+  }
+
   writeStatus(c, paused) {
     const sessions = (c.live || []).map(s => ({
       key: s.key, tool: s.tool, state: presence.displayState(s, this.cfg, Date.now()), activity: s.activity,
-      project: presence.projectName(s.cwd, this.cfg, s.project), model: s.model, start: s.start,
+      project: presence.projectName(s.cwd, this.cfg, s.project), model: this.modelOf(s), start: s.start,
       lastInteraction: s.lastInteraction, ownerPid: s.owner ? s.owner.pid : null,
     }));
     const status = {

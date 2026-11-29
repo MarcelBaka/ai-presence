@@ -28,6 +28,18 @@ async function world({ config = {}, discord = true } = {}) {
     AIP_APP_ID_CODEX: '222222222222222222',
     CODEX_HOME: path.join(base, '.codex'),
     CLAUDE_CONFIG_DIR: path.join(base, '.claude'),
+    // Everything else the installer looks at must be inside the throw-away home too: login items
+    // (Windows Startup folder in APPDATA, XDG autostart), legacy presences in LOCALAPPDATA /
+    // XDG_DATA_HOME, an installed Antigravity desktop. Without this `install --no-autostart`
+    // in a test removed the real login item of the machine running the tests.
+    APPDATA: path.join(base, 'AppData', 'Roaming'),
+    LOCALAPPDATA: path.join(base, 'AppData', 'Local'),
+    XDG_CONFIG_HOME: path.join(base, '.config'),
+    XDG_DATA_HOME: path.join(base, '.local', 'share'),
+    CODEX_PRESENCE_HOME: path.join(base, 'no-codex-presence'),
+    AGDP_DATA_DIR: path.join(base, 'no-agdp'),
+    AIP_AGY_DESKTOP_APP: path.join(base, 'no-antigravity-app'),
+    AIP_AGY_HUB_DIRS: path.join(base, '.gemini', 'antigravity', 'daemon') + path.delimiter + path.join(base, '.gemini', 'antigravity-cli', 'daemon'),
   };
   delete env.AIP_OWNER_PID;
   fs.mkdirSync(env.AIP_HOME, { recursive: true });

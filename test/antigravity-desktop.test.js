@@ -120,7 +120,9 @@ test('install: login item for Antigravity desktop, migration of antigravity-disc
   const w = await world({ discord: false });
   const env = { ...w.env, AIP_CLAUDE_SETTINGS: path.join(w.base, '.claude', 'settings.json'), AIP_AGY_HOOKS: path.join(w.base, '.gemini', 'config', 'hooks.json'), XDG_CONFIG_HOME: path.join(w.base, '.config'), XDG_DATA_HOME: path.join(w.base, '.local', 'share'), AIP_PROC_PLATFORM: 'linux' };
   try {
-    fs.mkdirSync(path.join(w.base, '.gemini', 'antigravity'), { recursive: true });
+    const app = path.join(w.base, 'opt', 'Antigravity', 'antigravity');
+    fs.mkdirSync(path.dirname(app), { recursive: true }); fs.writeFileSync(app, '');
+    env.AIP_AGY_DESKTOP_APP = app; // the installed app, not the data folder, means "desktop installed"
     const agdp = path.join(w.base, '.local', 'share', 'antigravity-discord-presence');
     env.AGDP_DATA_DIR = agdp; // its real location differs per OS
     fs.mkdirSync(agdp, { recursive: true });

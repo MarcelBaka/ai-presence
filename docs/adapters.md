@@ -83,7 +83,9 @@ text length.
 ### Codex (`codex.js`)
 - Hooks in `$CODEX_HOME/hooks.json`: `SessionStart` (matcher `startup|resume|clear|fork`),
   `UserPromptSubmit`, `PreToolUse`/`PostToolUse` (async), `PermissionRequest`, `Stop`, `SessionEnd`.
-  Each new hook must be trusted once in `/hooks`.
+  Each new hook must be trusted once in `/hooks` (Codex CLI: "Hooks need review" → Trust all).
+  Trust is `[hooks.state.'<hooks.json>:<event>:<group>:<handler>'] trusted_hash` in
+  `config.toml`; `src/codex-trust.js` recomputes the hash so `doctor` can report untrusted hooks.
 - Payload: `session_id`, `turn_id`, `tool_name`, `model`, `cwd`, `transcript_path`, `source`.
 - Usage: rollout `event_msg/token_count` (`total_token_usage` differenced, so repeated snapshots add
   0) and `token_usage_record` deduplicated by `response_id`. Model and effort come from `turn_context`.

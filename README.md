@@ -57,7 +57,7 @@ its port in `~/.gemini/antigravity/daemon/hub_*.json`, and AI Presence reads it 
 calls on `127.0.0.1`: which conversation is running, the last steps, the project name, the real
 token usage, the model, the plan name and the weekly / 5-hour limits. Because nothing starts the
 background process from the app, the installer adds a **login item** (`--resident` mode) when
-Antigravity desktop is installed (`ai-presence autostart on|off`). The local API is undocumented: if
+the Antigravity desktop app is installed (its executable is found, or it is running) (`ai-presence autostart on|off`). The local API is undocumented: if
 an Antigravity update changes it, the desktop card disappears (no guessing) and `doctor` says so.
 This part is adapted from [Raxu14/antigravity-discord-presence](https://github.com/Raxu14/antigravity-discord-presence)
 (MIT). `install --migrate` turns that plugin off (`"enabled": false` in its config).
@@ -112,8 +112,10 @@ uninstallers. Login items of other presences are listed so you can remove them.
 Then:
 
 - **Claude Code:** restart open sessions.
-- **Codex:** open `/hooks` once and trust the **AI Presence** entries. Codex asks this for every
-  new hook.
+- **Codex:** start the Codex CLI in a terminal (`codex`) once and choose **Trust all and continue**
+  on the "Hooks need review" screen (or open `/hooks` and trust the **AI Presence** entries).
+  Until then Codex skips the hooks without any message. `ai-presence doctor` checks the trust
+  stored in `~/.codex/config.toml` and says which hooks are not trusted.
 - **Antigravity CLI:** run `/hooks` in `agy` and check that `ai-presence` is listed. agy runs hook
   commands without a shell and splits them on spaces, so the path of Node and of
   `~/.ai-presence` must not contain spaces. The installer warns and skips agy if they do. On
@@ -155,6 +157,7 @@ The card states are **Working** (with the activity), **Waiting for input**, **Ne
 
 ```
 ai-presence status               what is shown and why
+ai-presence sessions [list]      the open sessions (* = shown), keys for pin <session>
 ai-presence doctor               check everything that can prevent the card from showing
 ai-presence pin <tool|session|current> / unpin
 ai-presence pause [minutes] / resume
