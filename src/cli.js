@@ -18,6 +18,7 @@ Usage: ai-presence <command>
   uninstall [--keep-config]
                        remove our hooks and files (config backups are kept)
   status               what is shown on Discord right now and why
+  sessions [list]      the open agent sessions (* = shown); keys for "pin <session>"
   doctor               check everything that can prevent the card from showing
   pin <tool|session>   always show this tool (claude/codex/antigravity) or session key
   pin current          keep the session that is shown now
@@ -43,6 +44,37 @@ function startDaemon() {
   child.unref();
 }
 
+function printSessions(st) {
+  if (!st.sessions.length) { console.log('Sessions: none'); return; }
+  for (const s of st.sessions) {
+    const mark = s.key === st.selected ? '*' : ' ';
+    console.log(`${mark} ${s.key}  ${s.state}${s.activity && s.state === 'working' ? ` (${s.activity})` : ''}  project=${s.project || '-'}  model=${s.model || '-'}  since ${new Date(s.start).toLocaleTimeString()}`);
+  }
+}
+
+// `sessions [list]`: the live sessions (key = what `pin <session>` takes), * = shown on Discord.
+async function sessions() {
+  const alive = await request(socketPath(), 'status', 1500);
+  const st = alive ? JSON.parse(alive) : readJsonSafe(P.status, null);
+  if (!st || !st.updatedAt || !Array.isArray(st.sessions)) { console.log('Sessions: none (the background process has not run yet)'); return; }
+  if (!alive) console.log('Background process: not running – the list below is from its last run.');
+  printSessions(st);
+}
+
+// Codex skips untrusted hooks without a word, so doctor checks config.toml for our hooks.
+function codexTrustLine(t, line) {
+  const codex = require('./adapters').get('codex');
+  const trust = require('./codex-trust');
+  const toml = trust.readToml(trust.configToml(codex.codexHome()));
+  let data; try { data = JSON.parse(fs.readFileSync(t.file, 'utf8').replace(/^﻿/, '')); } catch { return; }
+  const r = trust.check(data, { file: t.file, toml: toml || '', isOurs: codex.install.isOurs });
+  const bad = [...r.untrusted, ...r.changed];
+  const how = 'start the Codex CLI in a terminal (`codex`) and choose "Trust all and continue" on the "Hooks need review" screen, or open /hooks there and trust the "AI Presence" entries';
+  line(!bad.length, bad.length
+    ? `Codex: ${bad.length} of ${bad.length + r.trusted.length} hooks not trusted (${bad.join(', ')}) – Codex skips them silently`
+    : 'Codex: hooks trusted', how);
+}
+
 async function status() {
   const alive = await request(socketPath(), 'status', 1500);
   const st = alive ? JSON.parse(alive) : readJsonSafe(P.status, null);
@@ -51,11 +83,7 @@ async function status() {
   if (!st || !st.updatedAt) { console.log('No status yet.'); return; }
   console.log(`Discord: ${st.discord.connected ? 'connected' : 'not connected'}${st.discord.lastError ? ` (${st.discord.lastError})` : ''}`);
   if (st.paused) console.log('Paused.');
-  if (!st.sessions.length) console.log('Sessions: none');
-  for (const s of st.sessions) {
-    const mark = s.key === st.selected ? '*' : ' ';
-    console.log(`${mark} ${s.key}  ${s.state}${s.activity && s.state === 'working' ? ` (${s.activity})` : ''}  project=${s.project || '-'}  model=${s.model || '-'}  since ${new Date(s.start).toLocaleTimeString()}`);
-  }
+  printSessions(st);
   if (st.selected) console.log(`Shown: ${st.selected} (${st.reason})`);
   if (st.activity) console.log(`Card: ${st.activity.details} | ${st.activity.state}`);
   const pin = readJsonSafe(P.pin, null);
@@ -79,18 +107,20 @@ async function doctor() {
       // If install cannot build a command for this tool, rerunning install will not help: say why.
       const blocked = !t.ours.length ? commands(t.tool).error : null;
       line(t.ours.length > 0, `${t.name}: hooks ${t.ours.length ? 'registered' : 'missing'} (${t.file})`, blocked || 'run: ai-presence install');
+      if (t.tool === 'codex' && t.ours.length) codexTrustLine(t, line);
     }
     for (const l of t.legacy) line(false, `${t.name}: conflicting ${l.name}`, 'run: ai-presence install --migrate');
   }
   for (const l of r.legacy.installs) console.log(`WARN ${l.name} is still installed in ${l.dir} (after install --migrate it is disabled; remove it with its own uninstaller when you like)`);
-  for (const f of r.legacy.autostart) console.log(`WARN login item of another presence: ${f}`);
-  console.log('NOTE Codex asks you to trust new hooks once: open /hooks in Codex and trust the "AI Presence" entries.');
+  for (const f of r.legacy.autostart) console.log(`WARN login item of another presence: ${f}\n     → run: ai-presence install --migrate (moves it to the backups)`);
   console.log('NOTE Antigravity CLI: run /hooks in agy to confirm the "ai-presence" hooks are loaded.');
   const auto = require('./autostart');
   if (auto.antigravityDesktopPresent()) {
     const hubs = require('./sources/antigravity-desktop').findHubs().filter(h => h.desktop);
     console.log(`INFO Antigravity desktop: installed, ${hubs.length ? 'running (local language server found)' : 'not running'}`);
     line(auto.isOn(), 'login item for Antigravity desktop', 'run: ai-presence autostart on (Antigravity desktop has no hooks)');
+  } else if (auto.isOn()) {
+    console.log(`INFO login item ${auto.entry().file} is on, but Antigravity desktop was not found – only needed for it; remove it with: ai-presence autostart off`);
   }
   const alive = await request(socketPath(), 'status', 1500);
   console.log(`INFO background process ${alive ? 'running' : 'not running (starts with the next agent event)'}`);
@@ -119,8 +149,11 @@ async function main(argv) {
       // Exit code stays 0 on purpose: the other tools were installed, and install-windows.cmd /
       // install-macos.command treat a non-zero exit as a failed installation of everything.
       for (const s of r.skipped) console.log(`  NOT INSTALLED: ${s}`);
+      if (r.removedAutostart) console.log(`  removed login item ${r.removedAutostart} (Antigravity desktop is not installed)`);
       console.log('\nNext: restart open agent sessions so they load the hooks.');
-      console.log('  Codex: open /hooks once and trust the "AI Presence" entries.');
+      console.log('  Codex: start the Codex CLI in a terminal (`codex`) once and choose "Trust all and continue"');
+      console.log('         on the "Hooks need review" screen – until then Codex skips the hooks silently.');
+      console.log('         "ai-presence doctor" shows whether they are trusted.');
       console.log('  Antigravity: run /hooks to confirm "ai-presence" is loaded.');
       return;
     }
@@ -132,6 +165,9 @@ async function main(argv) {
       return;
     }
     case 'status': return status();
+    case 'sessions':
+      if (args[0] && args[0] !== 'list') throw new Error('usage: ai-presence sessions [list]');
+      return sessions();
     case 'doctor': return doctor();
     case 'pin': {
       const target = args[0];
@@ -172,6 +208,8 @@ async function main(argv) {
       const a = require('./autostart');
       if (args[0] !== 'on' && args[0] !== 'off') { console.log(`Login item: ${a.isOn() ? 'on' : 'off'} (${a.entry().file})`); return; }
       console.log(`${args[0] === 'on' ? 'Created' : 'Removed'} ${a.set(args[0] === 'on')}`);
+      // an explicit choice: a later install keeps it instead of deciding by itself
+      try { const m = readJsonSafe(P.manifest, null); if (m) writeJson(P.manifest, { ...m, autostart: args[0] === 'on', autostartForced: true }); } catch {}
       if (args[0] === 'on' && !(await request(socketPath(), 'status', 800))) { const c = spawn(process.execPath, [path.join(__dirname, 'daemon.js'), '--resident'], { detached: true, stdio: 'ignore', windowsHide: true }); c.unref(); }
       return;
     }

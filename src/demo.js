@@ -68,7 +68,7 @@ async function run({ live = false, quiet = false, stepMs = 1500 } = {}) {
   const show = label => new Promise(resolve => setTimeout(() => {
     const st = JSON.parse(fs.readFileSync(path.join(env.AIP_HOME, 'state', 'status.json'), 'utf8'));
     const a = st.activity;
-    const card = a ? `${a.details}  |  ${a.state}  |  ${(a.assets && a.assets.large_text) || ''}` : '(card cleared)';
+    const card = a ? [a.details, a.state, a.assets && a.assets.large_text].filter(Boolean).join('  |  ') : '(card cleared)';
     cards.push({ label, card, selected: st.selected, reason: st.reason });
     print(`\n▶ ${label}\n  Discord card: ${card}\n  selected: ${st.selected || '-'} (${st.reason || '-'})`);
     resolve();

@@ -212,17 +212,55 @@ function install(opts = {}) {
   } else {
     for (const l of legacy.installs) result.conflicts.push(`${l.name} is installed in ${l.dir} – it will compete for the Discord card. Run "ai-presence install --migrate" to disable it.`);
   }
+  if (opts.migrate && (!only || only.has('codex'))) pruneCodexTrust(result);
+
   // Antigravity desktop has no hooks: a login item starts the daemon. On by default when the
-  // desktop app is installed; `autostart: true|false` forces it.
+  // desktop app is installed; `autostart: true|false` (or `ai-presence autostart on|off`) forces
+  // it and that choice is kept. A login item we added automatically is removed again when the
+  // desktop app is not found any more (1.0.0 added one for a leftover data folder alone).
   const autostart = require('./autostart');
-  const wantAuto = opts.autostart === undefined ? autostart.antigravityDesktopPresent() : !!opts.autostart;
+  if (opts.autostart !== undefined) manifest.autostartForced = true;
+  const wantAuto = opts.autostart !== undefined ? !!opts.autostart
+    : manifest.autostartForced ? !!manifest.autostart
+      : autostart.antigravityDesktopPresent();
   if (wantAuto) { result.autostart = autostart.set(true); say(`Login item: ${result.autostart} (Antigravity desktop has no hooks)`); }
-  else if (opts.autostart === false) autostart.set(false);
+  else if (opts.autostart === false || (!manifest.autostartForced && manifest.autostart && autostart.isOn())) {
+    const f = autostart.set(false);
+    if (opts.autostart === undefined) result.removedAutostart = f;
+  }
   manifest.autostart = wantAuto;
 
-  for (const f of legacy.autostart) result.warnings.push(`login item of another presence found: ${f} – remove it to stop it from starting at sign-in`);
+  for (const f of legacy.autostart) {
+    if (!opts.migrate) { result.warnings.push(`login item of another presence found: ${f} – remove it to stop it from starting at sign-in ("ai-presence install --migrate" moves it to the backups)`); continue; }
+    // Moved, not deleted: it can be put back from the backups folder.
+    try {
+      ensureDir(P.backups);
+      const dest = path.join(P.backups, `login-item-${new Date().toISOString().replace(/[:.]/g, '-')}-${path.basename(f)}`);
+      try { fs.renameSync(f, dest); } catch { fs.copyFileSync(f, dest); fs.rmSync(f, { force: true }); }
+      result.migrated.push(`login item of another presence moved to ${dest}`);
+    } catch (e) { result.warnings.push(`could not move the login item ${f}: ${e.message}`); }
+  }
   writeJson(P.manifest, manifest);
   return result;
+}
+
+// --migrate: trust entries in Codex config.toml for hook positions that no longer exist (left by
+// the replaced presence) are removed, after a backup. Entries of existing hooks are never touched.
+function pruneCodexTrust(result) {
+  const codex = adapters.get('codex');
+  const trust = require('./codex-trust');
+  const file = codex.install.configFile();
+  const tomlFile = trust.configToml(codex.codexHome());
+  const toml = trust.readToml(tomlFile);
+  if (toml === null) return;
+  try {
+    const { data } = readConfig(file);
+    const { text, removed } = trust.pruneOrphans(toml, { file, data });
+    if (!removed.length) return;
+    backup(tomlFile, 'codex');
+    writeAtomic(tomlFile, text, (() => { try { return fs.statSync(tomlFile).mode & 0o777; } catch { return 0o600; } })());
+    result.migrated.push(...removed.map(k => `Codex: removed the stale trust entry of a hook that no longer exists (${k.slice(file.length + 1)})`));
+  } catch (e) { result.warnings.push(`Codex: could not clean up config.toml: ${e.message}`); }
 }
 
 function uninstall(opts = {}) {

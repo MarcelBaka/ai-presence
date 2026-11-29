@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+The remaining problems from the first real Windows test (#2).
+
+- **Antigravity desktop is detected by its installed app, not by `~/.gemini/antigravity`.** A
+  leftover data folder made `install` add a login item and `doctor` say "installed" on machines
+  without the app. A login item that was added automatically is removed again on the next
+  `install` when the app is not found; `--autostart` / `ai-presence autostart on|off` stay as chosen.
+- **`doctor` checks that Codex trusts our hooks** (the hashes in `~/.codex/config.toml`) and says
+  how to trust them. Before, untrusted hooks were skipped by Codex silently while `doctor` said OK.
+  `install` now says the trust must be given in the Codex CLI ("Trust all and continue").
+- `install --migrate` also removes the Codex trust entries of hooks that no longer exist (e.g. the
+  old presence's `interrupt` hook) and moves the login items of old presences (e.g.
+  `Claude Code Discord Presence.vbs`) to the backups folder. Both with a backup.
+- `status` shows the model from the transcript (Claude Code's hooks do not carry it).
+- New `ai-presence sessions [list]`.
+- `demo` no longer prints an empty `|` field.
+- Tests: every test now runs in a fully isolated home; the 1.0.1 test of `NOT INSTALLED` removed
+  the real Windows login item of the machine running the tests.
+
 ## 1.0.1 – 2026-11-29
 
 - **Windows: Antigravity hooks are installed again when Node.js or the user profile is in a
