@@ -18,7 +18,7 @@ const { Registry, select } = require('./registry');
 const presence = require('./presence');
 const proc = require('./proc');
 const { DiscordIPC } = require('./discord-ipc');
-const { listenExclusive, release } = require('./singleton');
+const { listenExclusive, release, request } = require('./singleton');
 const { AntigravityDesktop } = require('./sources/antigravity-desktop');
 const { ChatApps, DESKTOP_CODE } = require('./sources/chat-apps');
 
@@ -306,11 +306,27 @@ class Daemon {
       log('no sessions for a while, exiting');
       await this.shutdown();
     }
+    await this.checkSocket();
     return a || b;
+  }
+
+  // A daemon whose socket server stopped, or that another daemon replaced, would keep running
+  // unseen: reading the inbox and talking to Discord next to the real one, and out of reach of
+  // `stop`. So it asks its own socket who answers, and exits if that is not itself.
+  async checkSocket(now = Date.now()) {
+    const every = Number(process.env.AIP_SELFCHECK_MS) || 60000;
+    if (!this.sock || this.stopping || now - (this.checkedAt || 0) < every) return;
+    this.checkedAt = now;
+    const reply = await request(this.sock, 'pid', 1500);
+    if (reply === String(process.pid)) { this.checkFails = 0; return; }
+    if (reply) { log('another process answers on the socket, exiting:', reply.slice(0, 40)); await this.shutdown(); return; }
+    this.checkFails = (this.checkFails || 0) + 1;
+    if (this.checkFails >= 2) { log('own socket does not answer, exiting'); await this.shutdown(); }
   }
 
   async shutdown() {
     if (this.stopping) return; this.stopping = true;
+    setTimeout(() => process.exit(0), 3000); // whatever hangs below, the process ends
     try { this.chat.stop(); } catch {}
     try { if (this.discord && this.discord.ready) await Promise.race([this.discord.setActivity(null), new Promise(r => setTimeout(r, 800))]); } catch {}
     try { this.discord && this.discord.close(); } catch {}
@@ -336,6 +352,7 @@ async function main() {
       if (cmd === 'wake') { conn.end('ok\n'); setImmediate(() => d.tick().catch(e => log('tick error', e))); return; }
       if (cmd === 'status') { conn.end(JSON.stringify(readJsonSafe(P.status, {})) + '\n'); return; }
       if (cmd === 'stop') { conn.end('bye\n'); d.shutdown(); return; }
+      if (cmd === 'pid') { conn.end(`${process.pid}\n`); return; }
       if (cmd === 'refresh') { d.lastSent = null; conn.end('ok\n'); d.tick().catch(() => {}); return; }
       conn.end('unknown\n');
     });

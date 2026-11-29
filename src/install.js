@@ -138,11 +138,34 @@ function copyApp() {
   return dest;
 }
 
+// Daemon processes of THIS installation: node running <root>/app[.old-N|.new-N]/src/daemon.js.
+// Matched on the full path, so other node processes are never touched.
+function ownDaemons(rows) {
+  const norm = s => (windows ? String(s).replace(/\\/g, '/').toLowerCase() : String(s));
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(esc(norm(P.root)) + '/app(\\.(old|new)-\\d+)?/src/daemon\\.js(["\'\\s]|$)');
+  const out = [];
+  for (const r of rows.values()) if (r.pid !== process.pid && re.test(norm(r.args || ''))) out.push(r.pid);
+  return out;
+}
+
+function sleepSync(ms) { try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); } catch {} }
+
+// Asks the running daemon to stop, then ends daemons of this installation that are still there.
+// A daemon that lost its socket keeps running unseen (found on Windows: a 1.0.0 daemon released
+// its pipe on "stop" but never exited). Returns the pids that had to be ended.
 function stopDaemon() {
   try {
-    const r = spawnSync(nodePath(), ['-e', `require(${JSON.stringify(path.join(SRC_ROOT, 'src', 'singleton.js'))}).request(require(${JSON.stringify(path.join(SRC_ROOT, 'src', 'common.js'))}).socketPath(),'stop',800).then(()=>{})`], { timeout: 3000, stdio: 'ignore', env: process.env });
-    return r.status === 0;
-  } catch { return false; }
+    spawnSync(nodePath(), ['-e', `require(${JSON.stringify(path.join(SRC_ROOT, 'src', 'singleton.js'))}).request(require(${JSON.stringify(path.join(SRC_ROOT, 'src', 'common.js'))}).socketPath(),'stop',800).then(()=>{})`], { timeout: 3000, stdio: 'ignore', env: process.env });
+  } catch {}
+  const proc = require('./proc');
+  const scan = () => { try { return ownDaemons(proc.snapshotSync()); } catch { return []; } };
+  let left = scan();
+  for (let i = 0; left.length && i < 3; i++) { sleepSync(400); left = scan(); } // one that got "stop" exits within ~1 s
+  const ended = [];
+  for (const pid of left) { try { process.kill(pid); ended.push(pid); } catch {} }
+  if (ended.length) sleepSync(500);
+  return ended;
 }
 
 // opts: { tools?: [...ids], migrate?: bool, log?: fn }
@@ -151,7 +174,7 @@ function install(opts = {}) {
   const only = opts.tools && opts.tools.length ? new Set(opts.tools) : null;
   ensureDir(P.root);
   const result = { app: null, tools: [], migrated: [], disabledLegacy: [], warnings: [], conflicts: [], skipped: [] };
-  stopDaemon(); // the next hook starts the new version
+  result.endedDaemons = stopDaemon(); // the next hook starts the new version
   result.app = copyApp();
   if (!fs.existsSync(P.config)) writeJson(P.config, { enabled: true });
   const manifest = readJsonSafe(P.manifest, {}) || {};
@@ -266,7 +289,7 @@ function pruneCodexTrust(result) {
 function uninstall(opts = {}) {
   const say = opts.log || (() => {});
   const result = { tools: [], removedApp: false, warnings: [] };
-  stopDaemon();
+  result.endedDaemons = stopDaemon();
   for (const a of adapters.all()) {
     const file = a.install.configFile();
     const entry = { tool: a.id, file, changed: false, backup: null, deleted: false };
@@ -294,4 +317,4 @@ function uninstall(opts = {}) {
   return result;
 }
 
-module.exports = { install, uninstall, scan, commands, shortPath, legacyInstalls, hookFile, stopDaemon };
+module.exports = { install, uninstall, scan, commands, shortPath, legacyInstalls, hookFile, stopDaemon, ownDaemons };

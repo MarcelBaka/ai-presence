@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Protection against hung background processes.** `install` / `uninstall` end daemons of this
+  installation that are still running after "stop" (matched by the full path of its `daemon.js`,
+  other node processes are never touched) and say so. A daemon checks every minute that its own
+  socket answers with its own pid and exits otherwise; `shutdown` always ends the process within
+  3 s. Found on Windows: a 1.0.0 daemon released its pipe on "stop" but kept running.
+
 ## 1.1.0 – 2026-11-29
 
 - **Optional Claude and ChatGPT desktop apps** (`ai-presence chat on|off`, Windows and macOS): the

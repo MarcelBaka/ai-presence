@@ -180,6 +180,7 @@ async function main(argv) {
       const autostart = flags.has('--autostart') ? true : flags.has('--no-autostart') ? false : undefined;
       const r = install({ migrate: flags.has('--migrate'), tools, autostart, log: m => console.log('  ' + m) });
       console.log(`Installed to ${r.app}`);
+      for (const pid of r.endedDaemons || []) console.log(`  ended a background process that did not stop (pid ${pid})`);
       for (const m of r.migrated) console.log(`  migrated: ${m}`);
       for (const m of r.disabledLegacy) console.log(`  legacy: ${m}`);
       for (const c of r.conflicts) console.log(`  CONFLICT: ${c}`);
@@ -198,6 +199,7 @@ async function main(argv) {
     case 'uninstall': {
       const { uninstall } = require('./install');
       const r = uninstall({ keepConfig: flags.has('--keep-config'), log: m => console.log('  ' + m) });
+      for (const pid of r.endedDaemons || []) console.log(`  ended a background process that did not stop (pid ${pid})`);
       for (const w of r.warnings) console.log(`  warning: ${w}`);
       console.log(`Uninstalled. Backups of the changed config files are in ${P.backups}`);
       return;
