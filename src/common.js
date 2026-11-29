@@ -95,13 +95,15 @@ const DEFAULT_APPS = Object.freeze({
   claude: '1574164973779681400',
   codex: '1574523878280007710',
   antigravity: '',
+  'claude-chat': '',
+  chatgpt: '',
   generic: '1574164973779681400',
 });
 
 const DEFAULT_CONFIG = Object.freeze({
   enabled: true,
   // Discord application per tool ("" = built-in default). See README "Discord applications".
-  applications: { claude: '', codex: '', antigravity: '', generic: '' },
+  applications: { claude: '', codex: '', antigravity: '', 'claude-chat': '', chatgpt: '', generic: '' },
   // "watching" lets the card show next to the VS Code extension (vscord), which uses "playing".
   activityType: 'watching', // playing | watching | listening | competing
   showProject: true,
@@ -114,7 +116,14 @@ const DEFAULT_CONFIG = Object.freeze({
   tokenCount: 'no_cache_read', // all | no_cache_read | output
   // Images: "auto" uses the bundled art hosted at assetBaseUrl; "" / "none" disables.
   assetBaseUrl: 'https://raw.githubusercontent.com/MarcelBaka/ai-presence/main/assets',
-  images: { claude: '', codex: '', antigravity: '' },
+  images: { claude: '', codex: '', antigravity: '', 'claude-chat': '', chatgpt: '' },
+  // Chat apps (Claude / ChatGPT desktop): off by default, `ai-presence chat on`. Detected by the
+  // foreground window only; a chat session ends after this long in the background.
+  chatApps: false,
+  chatIdleMinutes: 5,
+  // Claude desktop also hosts Claude Code: its window counts as Claude Code (not chat) while you
+  // prompted a Claude Code session of the desktop app within this many minutes.
+  chatCodeGraceMinutes: 10,
   // How long a session may stay idle (waiting for input) before the card says "Idle".
   idleAfterMinutes: 15,
   // A session with no sign of life (hooks or transcript writes) for this long is dropped
@@ -139,7 +148,7 @@ function loadConfig() {
 }
 
 function applicationFor(cfg, tool) {
-  const env = process.env[`AIP_APP_ID_${String(tool).toUpperCase()}`];
+  const env = process.env[`AIP_APP_ID_${String(tool).toUpperCase().replace(/[^A-Z0-9]/g, '_')}`];
   if (env) return env;
   const own = cfg.applications && cfg.applications[tool];
   if (own) return own;

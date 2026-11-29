@@ -34,7 +34,7 @@ const TYPES = Object.freeze([
   'session_end',   // the session was closed
 ]);
 
-const ACTIVITIES = Object.freeze(['thinking', 'edit', 'read', 'search', 'run', 'web', 'agent', 'plan', 'mcp', 'tool']);
+const ACTIVITIES = Object.freeze(['thinking', 'edit', 'read', 'search', 'run', 'web', 'agent', 'plan', 'mcp', 'tool', 'chat']);
 
 // Events that mean the human did something in this session right now. Only these may move the
 // Discord card to a different session; agent activity alone never steals the card.

@@ -141,4 +141,4 @@ function isAlive(owner, rows) {
   return null; // alive by pid, identity not verified without a snapshot
 }
 
-module.exports = { snapshotSync, snapshot, ancestorsSync, findOwner, isAlive, parsePs, parseWin, linuxRow };
+module.exports = { snapshotSync, snapshot, ancestorsSync, findOwner, isAlive, parsePs, parseWin, linuxRow, winShell };
