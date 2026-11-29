@@ -20,6 +20,7 @@ const proc = require('./proc');
 const { DiscordIPC } = require('./discord-ipc');
 const { listenExclusive, release } = require('./singleton');
 const { AntigravityDesktop } = require('./sources/antigravity-desktop');
+const { ChatApps, DESKTOP_CODE } = require('./sources/chat-apps');
 
 const TICK = Number(process.env.AIP_TICK_MS) || 2000;
 const MIN_PUBLISH_MS = process.env.AIP_MIN_PUBLISH_MS !== undefined ? Number(process.env.AIP_MIN_PUBLISH_MS) : 4000;
@@ -45,6 +46,7 @@ class Daemon {
     this.lastError = null;
     this.desktop = new AntigravityDesktop();
     this.desktopBusy = false; this.desktopAt = 0;
+    this.chat = new ChatApps(); this.chatBusy = false;
   }
 
   // ---- events --------------------------------------------------------------------------------
@@ -76,8 +78,54 @@ class Daemon {
     if (tool && sessionId) try { fs.rmSync(path.join(P.root, 'state', 'owners', `${tool}-${sessionId}.json`), { force: true }); } catch {}
   }
 
-  // ---- polled sources (Antigravity desktop has no hooks) ---------------------------------------
+  // ---- polled sources (Antigravity desktop and chat apps have no hooks) -------------------------
   async pollSources() {
+    const chat = await this.pollChat();
+    return (await this.pollDesktop()) || chat;
+  }
+
+  applyPolled(events) {
+    let changed = false;
+    for (const raw of events) {
+      const ev = normalize(raw);
+      if (!ev) continue;
+      changed = this.registry.apply(ev) || changed;
+      if (ev.type === 'session_end') this.forget(`${ev.tool}:${ev.sessionId}`);
+    }
+    return changed;
+  }
+
+  // Claude desktop is being used for Claude Code: a Claude Code session hosted by the desktop app
+  // got a prompt within chatCodeGraceMinutes. Without a process snapshot, any Claude Code session
+  // with a recent prompt counts (the card then stays on Claude Code rather than guessing chat).
+  claudeCodeActive() {
+    const grace = Math.max(0, Number(this.cfg.chatCodeGraceMinutes) || 0) * 60000;
+    const now = Date.now();
+    return this.registry.live().some(s => {
+      if (s.tool !== 'claude' || !(now - Math.max(s.lastPrompt || 0, s.lastInteraction || 0) <= grace)) return false;
+      const row = this.rows && s.owner ? this.rows.get(s.owner.pid) : null;
+      return row ? DESKTOP_CODE.test(row.args || row.comm || '') : true;
+    });
+  }
+
+  async pollChat() {
+    if (!this.cfg.chatApps) {
+      if (this.chat.child || this.registry.live().some(s => s.tool === 'claude-chat' || s.tool === 'chatgpt')) {
+        this.chat.stop();
+        return this.applyPolled(this.registry.live().filter(s => s.tool === 'claude-chat' || s.tool === 'chatgpt').map(s => ({ tool: s.tool, sessionId: s.sessionId, type: 'session_end', at: Date.now() })));
+      }
+      return false;
+    }
+    if (this.chatBusy || !this.chat.supported()) return false;
+    this.chatBusy = true;
+    try {
+      const events = await this.chat.poll({ live: this.registry.live(), idleMs: (Number(this.cfg.chatIdleMinutes) > 0 ? Number(this.cfg.chatIdleMinutes) : 5) * 60000, claudeCodeActive: () => this.claudeCodeActive() });
+      return this.applyPolled(events);
+    } catch (e) { log('chat apps poll failed', e.message); return false; }
+    finally { this.chatBusy = false; }
+  }
+
+  async pollDesktop() {
     if (this.cfg.antigravityDesktop === false || this.desktopBusy) return false;
     if (Date.now() - this.desktopAt < Math.max(TICK, Number(process.env.AIP_POLL_MS) || 3000)) return false;
     this.desktopBusy = true; this.desktopAt = Date.now();
@@ -86,15 +134,7 @@ class Daemon {
       const desktopKey = this.desktop.current ? `antigravity:${this.desktop.current.id}` : null;
       const cliIds = agy.filter(s => s.key !== desktopKey).map(s => s.sessionId);
       const skip = (id, owner) => { const s = this.registry.get(`antigravity:${id}`); return !!(s && s.owner && owner && s.owner.pid !== owner.pid); };
-      const events = await this.desktop.poll({ cliIds, skip });
-      let changed = false;
-      for (const raw of events) {
-        const ev = normalize(raw);
-        if (!ev) continue;
-        changed = this.registry.apply(ev) || changed;
-        if (ev.type === 'session_end') this.forget(`${ev.tool}:${ev.sessionId}`);
-      }
-      return changed;
+      return this.applyPolled(await this.desktop.poll({ cliIds, skip }));
     } catch (e) { log('antigravity desktop poll failed', e.message); return false; }
     finally { this.desktopBusy = false; }
   }
@@ -261,7 +301,8 @@ class Daemon {
     if (this.registry.live().length) this.emptySince = 0;
     else if (!this.emptySince) this.emptySince = Date.now();
     await this.publish();
-    if (!RESIDENT && this.emptySince && Date.now() - this.emptySince > this.cfg.exitAfterIdleMinutes * 60000) {
+    // With chat apps on, the daemon has to stay to notice the next chat (like --resident).
+    if (!RESIDENT && !this.cfg.chatApps && this.emptySince && Date.now() - this.emptySince > this.cfg.exitAfterIdleMinutes * 60000) {
       log('no sessions for a while, exiting');
       await this.shutdown();
     }
@@ -270,6 +311,7 @@ class Daemon {
 
   async shutdown() {
     if (this.stopping) return; this.stopping = true;
+    try { this.chat.stop(); } catch {}
     try { if (this.discord && this.discord.ready) await Promise.race([this.discord.setActivity(null), new Promise(r => setTimeout(r, 800))]); } catch {}
     try { this.discord && this.discord.close(); } catch {}
     try { writeJson(P.registry, this.registry.toJSON()); } catch {}

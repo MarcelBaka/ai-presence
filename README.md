@@ -62,6 +62,24 @@ an Antigravity update changes it, the desktop card disappears (no guessing) and 
 This part is adapted from [Raxu14/antigravity-discord-presence](https://github.com/Raxu14/antigravity-discord-presence)
 (MIT). `install --migrate` turns that plugin off (`"enabled": false` in its config).
 
+### Claude and ChatGPT desktop (optional)
+
+`ai-presence chat on` also shows the **Claude** and **ChatGPT** desktop apps, as
+`Using Claude` / `Using ChatGPT` · **Chatting** with a timer. These apps have no hooks and expose
+nothing about the conversation, so AI Presence only checks **which app owns the window in
+front**: process name and path, read locally, never window titles or what you write. No project,
+model or tokens are shown.
+
+- The app comes to the front: the card moves to it, like a prompt does. It goes to the
+  background: "In the background". After `chatIdleMinutes` (5) in the background the chat session ends.
+- **Claude desktop also hosts Claude Code.** Its window counts as Claude Code, not chat, while you
+  prompted a Claude Code session of the desktop app within `chatCodeGraceMinutes` (10).
+- The browser versions (claude.ai, chatgpt.com) are not detected; that would need a browser extension.
+- Windows: one small PowerShell helper reads the foreground window. macOS: `lsappinfo` (no
+  permission needed). Linux: not supported. `chat on` adds a login item, because the background
+  process must keep running without agent sessions. `chat off` removes it again.
+- The card uses the generic Discord application until you set your own (see *Discord applications*).
+
 ## Install
 
 Requirements: **Node.js 18+**, the **Discord desktop app** (the browser version has no local RPC),
@@ -164,6 +182,7 @@ ai-presence pause [minutes] / resume
 ai-presence enable / disable
 ai-presence alias <project-folder> <name>   ai-presence hide <project-folder>   ai-presence project off
 ai-presence set-app <tool> <discord-application-id|default>
+ai-presence chat on|off          also show the Claude / ChatGPT desktop apps (optional)
 ai-presence start / stop / logs / demo [--live]
 ai-presence install [--migrate] [--tools=claude,codex] / uninstall [--keep-config]
 ```
@@ -186,6 +205,10 @@ like.)
 | `applications` | built-in | Discord application per tool (see below) |
 | `assetBaseUrl` | repo `assets/` | where the card images are loaded from (`"none"` disables images) |
 | `exitAfterIdleMinutes` | `30` | the background process exits after this long without sessions |
+| `chatApps` | `false` | Claude / ChatGPT desktop detection (`ai-presence chat on|off`) |
+| `chatIdleMinutes` | `5` | a chat session ends after this long in the background |
+| `chatCodeGraceMinutes` | `10` | Claude desktop counts as Claude Code while you prompted it there this recently |
+| `images` | bundled | your own image URL per tool, e.g. `{"claude": "https://…/my.png"}` (only on your card) |
 
 ### Discord applications
 
@@ -196,6 +219,8 @@ uses the generic application, and the card text still says "Antigravity · proje
 "Watching Antigravity", create an application named *Antigravity* at
 <https://discord.com/developers/applications> and run
 `ai-presence set-app antigravity <application-id>`.
+The same goes for the chat apps: create applications named *Claude* and *ChatGPT* and run
+`ai-presence set-app claude-chat <id>` / `ai-presence set-app chatgpt <id>`.
 
 ## Uninstall
 

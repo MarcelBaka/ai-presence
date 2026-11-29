@@ -10,8 +10,9 @@ const { formatTokens, formatCost } = require('./common');
 const ACTIVITY_LABEL = {
   thinking: 'Thinking', edit: 'Editing files', read: 'Reading code', search: 'Searching the codebase',
   run: 'Running commands', web: 'Browsing the web', agent: 'Running agents', plan: 'Planning',
-  mcp: 'Using an MCP tool', tool: 'Using tools',
+  mcp: 'Using an MCP tool', tool: 'Using tools', chat: 'Chatting',
 };
+const { TOOLS: CHAT_TOOLS } = require('./sources/chat-apps');
 const STATE_TEXT = { working: 'Working', waiting: 'Waiting for input', approval: 'Needs approval', idle: 'Idle' };
 const TYPES = { playing: 0, listening: 2, watching: 3, competing: 5 };
 
@@ -73,13 +74,14 @@ function displayState(s, cfg, now) {
 function build(session, usage, cfg, { now = Date.now(), others = 0 } = {}) {
   usage = usage || null;
   const adapter = adapters.get(session.tool);
-  const toolName = adapter ? adapter.displayName : session.tool;
+  const chat = CHAT_TOOLS[session.tool];
+  const toolName = adapter ? adapter.displayName : chat ? chat.displayName : session.tool;
   const state = displayState(session, cfg, now);
   const project = projectName(session.cwd, cfg, session.project);
 
   const stateParts = [];
   if (state === 'working') stateParts.push(cfg.showActivity !== false && ACTIVITY_LABEL[session.activity] ? ACTIVITY_LABEL[session.activity] : STATE_TEXT.working);
-  else stateParts.push(STATE_TEXT[state]);
+  else stateParts.push(chat && (state === 'waiting' || state === 'idle') ? 'In the background' : STATE_TEXT[state]);
   if (cfg.showTokens !== false && usage && usage.available && usage.tokens > 0) {
     stateParts.push(`${formatTokens(usage.tokens)} tokens`);
     if (cfg.showCost !== false && usage.cost > 0) {

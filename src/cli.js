@@ -20,7 +20,7 @@ Usage: ai-presence <command>
   status               what is shown on Discord right now and why
   sessions [list]      the open agent sessions (* = shown); keys for "pin <session>"
   doctor               check everything that can prevent the card from showing
-  pin <tool|session>   always show this tool (claude/codex/antigravity) or session key
+  pin <tool|session>   always show this tool (claude/codex/antigravity/claude-chat/chatgpt) or session key
   pin current          keep the session that is shown now
   unpin                back to automatic selection
   pause [minutes]      hide the card (default 60 minutes)   resume   show it again
@@ -28,6 +28,8 @@ Usage: ai-presence <command>
   set-app <tool> <id>  use your own Discord application for a tool ("default" to reset)
   alias <project> <name> | hide <project> | unhide <project> | project on|off
   start | stop         start/stop the background process (normally automatic)
+  chat on|off          also show the Claude / ChatGPT desktop apps while their window is in front
+                       (Windows, macOS; reads only which app is in front, never what you write)
   demo [--live]        play a scripted multi-tool session (--live: on your real Discord)
   logs                 print the last lines of the log
 `;
@@ -42,6 +44,41 @@ function editConfig(fn) {
 function startDaemon() {
   const child = spawn(process.execPath, [path.join(__dirname, 'daemon.js')], { detached: true, stdio: 'ignore', windowsHide: true, cwd: P.root });
   child.unref();
+}
+
+function knownTool(t) { return !!(require('./adapters').get(t) || require('./sources/chat-apps').TOOLS[t]); }
+
+// `chat on|off`: the chat-app source needs a daemon that keeps running without agent sessions, so
+// "on" also adds the login item (remembered as added for chat, so "off" removes it again unless
+// Antigravity desktop needs it).
+async function chat(arg) {
+  const cfg = loadConfig();
+  if (arg !== 'on' && arg !== 'off') {
+    console.log(`Chat apps: ${cfg.chatApps ? 'on' : 'off'} (Claude and ChatGPT desktop, shown while their window is in front)`);
+    return;
+  }
+  const auto = require('./autostart');
+  const m = readJsonSafe(P.manifest, null);
+  const saveManifest = patch => { if (m) try { writeJson(P.manifest, { ...m, ...patch }); } catch {} };
+  if (arg === 'on') {
+    const { ChatApps } = require('./sources/chat-apps');
+    if (!new ChatApps().supported()) { console.log('Chat apps are supported on Windows and macOS only.'); process.exitCode = 1; return; }
+    const wasOn = auto.isOn();
+    await editConfig(c => { c.chatApps = true; });
+    if (!wasOn) { auto.set(true); saveManifest({ autostart: true, autostartForced: true, autostartChat: true }); }
+    if (!(await request(socketPath(), 'status', 800))) { const c = spawn(process.execPath, [path.join(__dirname, 'daemon.js'), '--resident'], { detached: true, stdio: 'ignore', windowsHide: true, cwd: P.root }); c.unref(); }
+    console.log('Chat apps on: Claude and ChatGPT desktop are shown while their window is in front.');
+    console.log('  Only which app is in front is read – never window titles or what you write.');
+    console.log(`  Login item: ${auto.entry().file} (keeps the background process running).`);
+    console.log('  Claude desktop counts as Claude Code while you used Claude Code there in the last');
+    console.log(`  ${cfg.chatCodeGraceMinutes} minutes (config "chatCodeGraceMinutes").`);
+    return;
+  }
+  await editConfig(c => { c.chatApps = false; });
+  if (m && m.autostartChat && !auto.antigravityDesktopPresent() && auto.isOn()) {
+    auto.set(false); saveManifest({ autostart: false, autostartForced: false, autostartChat: false });
+    console.log('Chat apps off. Login item removed.');
+  } else console.log('Chat apps off.');
 }
 
 function printSessions(st) {
@@ -124,6 +161,7 @@ async function doctor() {
   }
   const alive = await request(socketPath(), 'status', 1500);
   console.log(`INFO background process ${alive ? 'running' : 'not running (starts with the next agent event)'}`);
+  if (loadConfig().chatApps) console.log(`INFO chat apps on (Claude / ChatGPT desktop)${auto.isOn() ? '' : ' – but no login item: run "ai-presence chat on" again'}`);
   const cfg = loadConfig();
   if (!cfg.enabled) line(false, 'integration disabled', 'run: ai-presence enable');
   if (cfg.pauseUntil > Date.now()) console.log(`INFO paused until ${new Date(cfg.pauseUntil).toLocaleString()}`);
@@ -171,13 +209,13 @@ async function main(argv) {
     case 'doctor': return doctor();
     case 'pin': {
       const target = args[0];
-      if (!target) throw new Error('usage: ai-presence pin <claude|codex|antigravity|session-key|current>');
+      if (!target) throw new Error('usage: ai-presence pin <claude|codex|antigravity|claude-chat|chatgpt|session-key|current>');
       let pin;
       if (target === 'current') {
         const st = readJsonSafe(P.status, {});
         if (!st || !st.selected) throw new Error('nothing is shown right now');
         pin = { key: st.selected };
-      } else if (require('./adapters').get(target)) pin = { tool: target };
+      } else if (knownTool(target)) pin = { tool: target };
       else pin = { key: target };
       writeJson(P.pin, { ...pin, at: Date.now() });
       await request(socketPath(), 'refresh', 800);
@@ -195,7 +233,7 @@ async function main(argv) {
     case 'disable': await editConfig(c => { c.enabled = false; }); console.log('Disabled (hooks stay installed but do nothing).'); return;
     case 'set-app': {
       const [tool, id] = args;
-      if (!tool || !id || !(require('./adapters').get(tool) || tool === 'generic')) throw new Error('usage: ai-presence set-app <claude|codex|antigravity|generic> <application-id|default>');
+      if (!tool || !id || !(knownTool(tool) || tool === 'generic')) throw new Error('usage: ai-presence set-app <claude|codex|antigravity|claude-chat|chatgpt|generic> <application-id|default>');
       if (id !== 'default' && !/^\d{17,20}$/.test(id)) throw new Error('an application id is 17–20 digits (Discord Developer Portal → your app → Application ID)');
       await editConfig(c => { c.applications = { ...(c.applications || {}), [tool]: id === 'default' ? '' : id }; });
       console.log('Done.'); return;
@@ -204,6 +242,7 @@ async function main(argv) {
     case 'hide': if (!args[0]) throw new Error('usage: ai-presence hide <project-folder>'); await editConfig(c => { c.hiddenProjects = [...new Set([...(c.hiddenProjects || []), args[0]])]; }); console.log('Done.'); return;
     case 'unhide': await editConfig(c => { c.hiddenProjects = (c.hiddenProjects || []).filter(p => p !== args[0]); }); console.log('Done.'); return;
     case 'project': await editConfig(c => { c.showProject = args[0] !== 'off'; }); console.log('Done.'); return;
+    case 'chat': return chat(args[0]);
     case 'autostart': {
       const a = require('./autostart');
       if (args[0] !== 'on' && args[0] !== 'off') { console.log(`Login item: ${a.isOn() ? 'on' : 'off'} (${a.entry().file})`); return; }

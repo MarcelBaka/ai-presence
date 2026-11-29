@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Optional Claude and ChatGPT desktop apps** (`ai-presence chat on|off`, Windows and macOS): the
+  card shows "Using Claude" / "Using ChatGPT" · Chatting while the app's window is in front. Only
+  which app is in front is read (never window titles or content). Claude desktop counts as Claude
+  Code while you used Claude Code there in the last `chatCodeGraceMinutes` (10).
+- **New card icons** (original designs, no vendor logos): Claude Code (terminal), Claude (chat
+  bubble), ChatGPT (chat bubble).
+
 ## 1.0.3 – 2026-11-29
 
 - The installers ended with the old "Codex: open /hooks once" hint; they now say to choose
