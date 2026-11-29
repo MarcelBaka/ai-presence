@@ -167,8 +167,13 @@ test('presence: card content, privacy, aliases, hidden projects', () => {
   assert.equal(activity.state, 'Editing files · 125k tokens · ~$2.31');
   assert.equal(activity.timestamps.start, 1700000000000);
   assert.equal(activity.assets.large_text, 'Claude Code · Opus 5.5 · xhigh effort');
-  assert.equal(activity.assets.large_image, 'https://x.test/a/claude.png');
-  assert.equal(activity.assets.small_image, 'https://x.test/a/state-working.png');
+  // the URL carries a hash of the shipped image, so Discord's cache never shows an outdated one
+  const rev = f => require('crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', 'assets', f))).digest('hex').slice(0, 8);
+  assert.equal(activity.assets.large_image, `https://x.test/a/claude.png?v=${rev('claude.png')}`);
+  assert.equal(activity.assets.small_image, `https://x.test/a/state-working.png?v=${rev('state-working.png')}`);
+  assert.notEqual(rev('claude.png'), rev('state-working.png'));
+  // an own image URL is used exactly as given
+  assert.equal(presence.build(s, usage, { ...cfg, assetBaseUrl: 'https://x.test/a', images: { claude: 'https://me.test/x.png' } }).activity.assets.large_image, 'https://me.test/x.png');
   assert.ok(!JSON.stringify(activity).includes(dir), 'no local path is ever published');
   assert.equal(presence.build(s, usage, { ...cfg, aliases: { 'secret-client': 'Client X' } }).activity.details, 'Claude Code · Client X');
   assert.equal(presence.build(s, usage, { ...cfg, hiddenProjects: ['secret-client'] }).activity.details, 'Using Claude Code');

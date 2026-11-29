@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Card images refresh when they change.** Discord caches images by URL, so a new image under the
+  same URL never showed (the card kept the old "CC" badge). Image URLs now end in `?v=` plus a short
+  hash of the image shipped with the version, so a changed image gets a new URL. Own images set in
+  `images` are used exactly as given.
 - **Chat mode and the login item:** `doctor` no longer tells you to remove the login item while chat
   apps are on (it checks that it exists instead), `install` gives the right reason for it and re-adds
   it when chat needs it, and starts the resident background process right away, so chat detection
