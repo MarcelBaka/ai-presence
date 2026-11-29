@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.1 – 2026-11-29
 
 - **Protection against hung background processes.** `install` / `uninstall` end daemons of this
   installation that are still running after "stop" (matched by the full path of its `daemon.js`,
