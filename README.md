@@ -36,7 +36,7 @@ disappears.
 | | Claude Code | Codex (CLI / IDE / app) | Antigravity CLI (`agy`) | Antigravity desktop (IDE) |
 |---|---|---|---|---|
 | Integration | hooks in `~/.claude/settings.json` | hooks in `~/.codex/hooks.json` | hooks in `~/.gemini/config/hooks.json` | local language server, read-only (no hooks exist) |
-| One-time step after install | restart open sessions | trust the hooks once in `/hooks` | check `/hooks` lists `ai-presence` | none (login item added automatically) |
+| One-time step after install | restart open sessions | trust the hooks once in the Codex CLI ("Trust all and continue") | check `/hooks` lists `ai-presence` | none (login item added automatically) |
 | Session start / end | ✅ SessionStart / SessionEnd | ✅ SessionStart / SessionEnd | ✅ SessionStart; end by process exit | ✅ app running / closed |
 | Prompt detected (moves the card) | ✅ UserPromptSubmit | ✅ UserPromptSubmit | ✅ first PreInvocation of a turn (read from the transcript) | ✅ new user step; opening a conversation also counts |
 | Live activity (editing, running, reading…) | ✅ before each tool (PreToolUse) | ✅ before each tool (PreToolUse) | ✅ when the model asks for tools (PostInvocation); PreToolUse is deliberately **not** used, see below | ✅ current step type |
