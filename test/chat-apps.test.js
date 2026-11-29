@@ -121,3 +121,44 @@ test('chat on/off: needs the login item, and removes it again when it added it',
     assert.match(cli('pin', 'chatgpt').stdout, /Pinned chatgpt/);
   } finally { await w.close(); }
 });
+
+test('chat on: install keeps the login item for chat, doctor does not tell you to remove it', { timeout: 60000 }, async () => {
+  const w = await world({ discord: false });
+  const env = { ...w.env, AIP_CHAT_FRONT_FILE: path.join(w.base, 'front.json'), AIP_CLAUDE_SETTINGS: path.join(w.base, '.claude', 'settings.json'), AIP_AGY_HOOKS: path.join(w.base, '.gemini', 'config', 'hooks.json') };
+  const cli = (...a) => spawnSync(process.execPath, [CLI, ...a], { env, encoding: 'utf8', timeout: 30000 });
+  try {
+    assert.equal(cli('install', '--no-autostart').status, 0);
+    assert.equal(cli('chat', 'on').status, 0);
+    let r = cli('install');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Login item: .* \(chat apps are on\)/);
+    assert.doesNotMatch(r.stdout, /Antigravity desktop has no hooks/);
+    let d = cli('doctor').stdout;
+    assert.match(d, /OK +login item for chat apps/);
+    assert.doesNotMatch(d, /autostart off/);
+    // login item gone while chat is on → a FAIL that says how to fix it
+    cli('autostart', 'off');
+    d = cli('doctor').stdout;
+    assert.match(d, /FAIL login item for chat apps[^\n]*\n\s+→ run: ai-presence chat on/);
+    // the next install puts it back, because chat needs it
+    assert.match(cli('install').stdout, /Login item: .* \(chat apps are on\)/);
+    cli('chat', 'off');
+    d = cli('doctor').stdout;
+    assert.doesNotMatch(d, /login item for chat apps/);
+  } finally { await w.close(); }
+});
+
+test('chat on: install starts the resident background process of the new version', { timeout: 30000, skip: !posix && 'unix-socket based test world' }, async () => {
+  const w = await world({ discord: true });
+  const env = { ...w.env, AIP_CHAT_FRONT_FILE: path.join(w.base, 'front.json'), AIP_CLAUDE_SETTINGS: path.join(w.base, '.claude', 'settings.json'), AIP_AGY_HOOKS: path.join(w.base, '.gemini', 'config', 'hooks.json') };
+  delete env.AIP_NO_RESIDENT;
+  const cli = (...a) => spawnSync(process.execPath, [CLI, ...a], { env, encoding: 'utf8', timeout: 30000 });
+  try {
+    fs.writeFileSync(path.join(env.AIP_HOME, 'config.json'), JSON.stringify({ assetBaseUrl: 'none', chatApps: true }));
+    const r = cli('install');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /started the background process/);
+    const st = await w.until(s => s.pid && s.resident === true, 8000, 'resident daemon runs after install');
+    assert.equal(st.version, require('../package.json').version);
+  } finally { await w.close(); }
+});

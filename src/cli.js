@@ -156,12 +156,14 @@ async function doctor() {
     const hubs = require('./sources/antigravity-desktop').findHubs().filter(h => h.desktop);
     console.log(`INFO Antigravity desktop: installed, ${hubs.length ? 'running (local language server found)' : 'not running'}`);
     line(auto.isOn(), 'login item for Antigravity desktop', 'run: ai-presence autostart on (Antigravity desktop has no hooks)');
-  } else if (auto.isOn()) {
-    console.log(`INFO login item ${auto.entry().file} is on, but Antigravity desktop was not found – only needed for it; remove it with: ai-presence autostart off`);
+  }
+  const chatOn = !!loadConfig().chatApps;
+  if (chatOn) line(auto.isOn(), 'login item for chat apps (Claude / ChatGPT desktop)', 'run: ai-presence chat on (the background process must keep running for chat detection)');
+  else if (auto.isOn() && !auto.antigravityDesktopPresent()) {
+    console.log(`INFO login item ${auto.entry().file} is on, but neither Antigravity desktop nor chat apps need it; remove it with: ai-presence autostart off`);
   }
   const alive = await request(socketPath(), 'status', 1500);
-  console.log(`INFO background process ${alive ? 'running' : 'not running (starts with the next agent event)'}`);
-  if (loadConfig().chatApps) console.log(`INFO chat apps on (Claude / ChatGPT desktop)${auto.isOn() ? '' : ' – but no login item: run "ai-presence chat on" again'}`);
+  console.log(`INFO background process ${alive ? 'running' : chatOn ? 'not running – chat detection is off until the next agent event or sign-in (ai-presence start)' : 'not running (starts with the next agent event)'}`);
   const cfg = loadConfig();
   if (!cfg.enabled) line(false, 'integration disabled', 'run: ai-presence enable');
   if (cfg.pauseUntil > Date.now()) console.log(`INFO paused until ${new Date(cfg.pauseUntil).toLocaleString()}`);
@@ -188,6 +190,7 @@ async function main(argv) {
       // Exit code stays 0 on purpose: the other tools were installed, and install-windows.cmd /
       // install-macos.command treat a non-zero exit as a failed installation of everything.
       for (const s of r.skipped) console.log(`  NOT INSTALLED: ${s}`);
+      if (r.startedResident) console.log('  started the background process (chat apps / Antigravity desktop need it running)');
       if (r.removedAutostart) console.log(`  removed login item ${r.removedAutostart} (Antigravity desktop is not installed)`);
       console.log('\nNext: restart open agent sessions so they load the hooks.');
       console.log('  Codex: start the Codex CLI in a terminal (`codex`) once and choose "Trust all and continue"');

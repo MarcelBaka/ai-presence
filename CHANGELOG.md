@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Chat mode and the login item:** `doctor` no longer tells you to remove the login item while chat
+  apps are on (it checks that it exists instead), `install` gives the right reason for it and re-adds
+  it when chat needs it, and starts the resident background process right away, so chat detection
+  does not stay off until the next agent event or sign-in.
 - **Card images are now the tools' own logos:** the Claude Code pixel mascot, the Claude asterisk,
   ChatGPT (white on black), the Codex cloud and the Google sparkle for Antigravity. They replace
   the 1.1.0 icons. Images load from the repository, so existing installs get them without updating.
