@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.2 – 2026-11-29
 
 - **Card images refresh when they change.** Discord caches images by URL, so a new image under the
   same URL never showed (the card kept the old "CC" badge). Image URLs now end in `?v=` plus a short
