@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.2 – 2026-11-29
 
 The remaining problems from the first real Windows test (#2).
 
