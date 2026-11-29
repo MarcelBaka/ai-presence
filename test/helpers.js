@@ -39,6 +39,7 @@ async function world({ config = {}, discord = true } = {}) {
     CODEX_PRESENCE_HOME: path.join(base, 'no-codex-presence'),
     AGDP_DATA_DIR: path.join(base, 'no-agdp'),
     AIP_AGY_DESKTOP_APP: path.join(base, 'no-antigravity-app'),
+    AIP_NO_RESIDENT: '1', // install does not start a resident daemon in tests unless a test asks for it
     AIP_AGY_HUB_DIRS: path.join(base, '.gemini', 'antigravity', 'daemon') + path.delimiter + path.join(base, '.gemini', 'antigravity-cli', 'daemon'),
   };
   delete env.AIP_OWNER_PID;

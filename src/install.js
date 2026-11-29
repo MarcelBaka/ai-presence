@@ -10,7 +10,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync, execFileSync } = require('child_process');
+const { spawn, spawnSync, execFileSync } = require('child_process');
 const { P, home, windows, readJson, writeAtomic, writeJson, ensureDir, readJsonSafe } = require('./common');
 const adapters = require('./adapters');
 
@@ -168,6 +168,15 @@ function stopDaemon() {
   return ended;
 }
 
+// Starts the installed daemon in resident mode (detached). Exits by itself if one already runs.
+function startResident() {
+  try {
+    const c = spawn(nodePath(), [path.join(P.app, 'src', 'daemon.js'), '--resident'], { detached: true, stdio: 'ignore', windowsHide: true, cwd: P.root, env: process.env });
+    c.unref();
+    return true;
+  } catch { return false; }
+}
+
 // opts: { tools?: [...ids], migrate?: bool, log?: fn }
 function install(opts = {}) {
   const say = opts.log || (() => {});
@@ -241,12 +250,22 @@ function install(opts = {}) {
   // desktop app is installed; `autostart: true|false` (or `ai-presence autostart on|off`) forces
   // it and that choice is kept. A login item we added automatically is removed again when the
   // desktop app is not found any more (1.0.0 added one for a leftover data folder alone).
+  // Chat apps (`ai-presence chat on`) need it too: the daemon must run without agent sessions.
   const autostart = require('./autostart');
+  const chatOn = !!require('./common').loadConfig().chatApps;
+  const desktop = autostart.antigravityDesktopPresent();
   if (opts.autostart !== undefined) manifest.autostartForced = true;
   const wantAuto = opts.autostart !== undefined ? !!opts.autostart
-    : manifest.autostartForced ? !!manifest.autostart
-      : autostart.antigravityDesktopPresent();
-  if (wantAuto) { result.autostart = autostart.set(true); say(`Login item: ${result.autostart} (Antigravity desktop has no hooks)`); }
+    : manifest.autostartForced ? !!manifest.autostart || chatOn
+      : desktop || chatOn;
+  if (wantAuto) {
+    result.autostart = autostart.set(true);
+    const why = [chatOn && 'chat apps are on', desktop && 'Antigravity desktop has no hooks'].filter(Boolean).join(', ') || 'autostart on';
+    say(`Login item: ${result.autostart} (${why})`);
+    // Start the resident daemon of the new version now; otherwise chat / desktop detection stays
+    // off until the next agent event or sign-in.
+    if ((chatOn || desktop) && opts.startResident !== false && !process.env.AIP_NO_RESIDENT) result.startedResident = startResident();
+  }
   else if (opts.autostart === false || (!manifest.autostartForced && manifest.autostart && autostart.isOn())) {
     const f = autostart.set(false);
     if (opts.autostart === undefined) result.removedAutostart = f;
