@@ -128,4 +128,5 @@ Findings:
   names Antigravity.
 - **Card images** are loaded from `https://raw.githubusercontent.com/MarcelBaka/ai-presence/main/assets`.
   They appear once the repository is published under that name (or change `assetBaseUrl`). The
-  images in `assets/` are original monogram badges, not the vendors' logos.
+  images in `assets/` are the tools' own logos (Claude Code, Claude, ChatGPT, Codex, and the Google
+  sparkle for Antigravity), used only to name the tool; trademarks of their owners.

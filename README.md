@@ -29,7 +29,8 @@ disappears.
   ("Editing files"), the token count, the cost and the timer reach Discord. Prompts, code, file
   names, commands, URLs and paths never leave your machine.
 
-> Not affiliated with Anthropic, OpenAI, Google or Discord.
+> Not affiliated with Anthropic, OpenAI, Google or Discord. The card shows each tool's logo only to
+> name the tool; the logos and names are trademarks of their owners.
 
 ## Capabilities by agent
 
