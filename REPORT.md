@@ -71,15 +71,45 @@ null                                                        (SessionEnd → card
 The timer stayed the same across all of them. Owner detection resolved the real `claude` process
 (`/opt/node22/bin/claude`) from the hook's ancestor chain.
 
+### Real-machine check on macOS (2026-11-29)
+
+Run at `bce99c7` on **macOS 13.7.8 Ventura (22H730), Intel x86_64**, Node **22.23.5** (a tarball
+install in `~/.local/opt`, not on `PATH`), Discord desktop stable, Claude Code 2.1.331 inside the
+Claude desktop app. Codex and Antigravity configs were present, their binaries were not.
+
+| Check | Result |
+|---|---|
+| `npm test` | **38 passed, 0 failed, 2 skipped** (the two `/proc` PID-reuse tests are Linux-only), 15 s |
+| `ai-presence demo` (fake Discord) | all 7 steps show the expected card |
+| `ps` snapshot on the real process table | 572 rows parsed, start times match `process.uptime()` |
+| Owner detection from a real hook context | resolved the bundled `claude` binary of the Claude desktop app as owner, alive check true |
+| Install into a temporary home seeded with the real `~/.claude/settings.json` and `~/.codex/config.toml` | hooks registered for all three tools; second run changes nothing; the existing `claude-code-discord-presence` hooks are reported as a conflict |
+| `install --migrate` (temporary home, then the real home) | legacy hooks removed after a backup, its `disable` ran (`"enabled": false`), its LaunchAgent reported; `doctor` all OK afterwards |
+| Real Discord, direct `SET_ACTIVITY` with the built-in Claude and Codex application IDs | accepted; Discord reports the activity names `ClaudeCode` and `Codex`; clearing works |
+| `demo --live` against real Discord, 20 s per step | all 7 steps correct, including the app-ID switch to Antigravity (generic app) and back |
+| Real install, first hook from Claude Code | daemon started on demand, connected to Discord, card `Claude Code · <project> \| Running commands · … tokens · ~$…` with model and effort in the tooltip |
+
+Findings:
+
+- **`demo --live` at the default 1.5 s per step shows stale cards** for steps 5 and 6 (pin and
+  fallback). Against real Discord the daemon keeps the 4 s publish throttle and reconnects when the
+  application changes, so the status read 1.5 s later still shows the previous card. The plugin is
+  correct; the demo step is too short for live mode.
+- **Node in `~/.local/opt/node*/bin` is not in the installer's search list** (Homebrew, nvm, volta,
+  fnm, asdf). The CLI install works when started with that Node; the `.command` installer may not
+  find it.
+- **Hooks store the versioned `process.execPath`.** Removing that Node version breaks the hooks
+  until `install` is run again with the new one.
+- **`parsePs` splits the executable at the first space**, so a binary under
+  `Application Support` gets `comm = "Application"`. Owner matching still works through `args`.
+
 ## 4. Not verified here (honest list)
 
-- **A real Discord client.** All Discord traffic went to `src/fake-discord.js`, which speaks the
-  same framing. The handshake and `SET_ACTIVITY` shapes match the reference projects, which were
-  verified against real Discord. Activity type 3 ("Watching") and external image URLs are what the
-  Claude reference uses in production.
+- **A real Discord client on Linux and Windows.** On macOS the client was verified (see above). Elsewhere
+  all Discord traffic went to `src/fake-discord.js`, which speaks the same framing.
 - **Real Codex and Antigravity binaries.** They are not installed in this sandbox. Their payloads
   and hook formats come from the reference implementations above and are covered by fixtures.
-- **macOS and Windows.** The code paths exist (`ps` parser is unit-tested; Windows uses named pipes,
+- **Windows on a real machine** (macOS: see the real-machine check above). The code paths exist (`ps` parser is unit-tested; Windows uses named pipes,
   CIM process query, 8.3 short paths for agy, and a PowerShell `commandWindows` for Codex). The test
   suite skips its Unix-socket scenarios on Windows. CI (ubuntu/macos/windows ×
   Node 18/20/22) passes on all 9 jobs since `8ccd807`; that runs the unit and install tests on all three, and the Unix-socket scenarios on Linux and macOS.
