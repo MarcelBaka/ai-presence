@@ -99,7 +99,10 @@ function ownerMatch(row) {
 function configFile() { return process.env.AIP_AGY_HOOKS || path.join(home(), '.gemini', 'config', 'hooks.json'); }
 
 const OUR = /ai-presence[\\/]+app[\\/]+(src[\\/]+)?hook\.js/i;
-function isOursHandler(h) { return !!h && typeof h.command === 'string' && OUR.test(h.command); }
+// On Windows a path with spaces is written as an 8.3 short path (…/AI-PRE~1/app/src/hook.js), which
+// no longer contains "ai-presence"; our own invocation signature identifies it instead.
+const OUR_SHORT = /[\\/]app[\\/]+src[\\/]+hook\.js antigravity [A-Za-z]+$/;
+function isOursHandler(h) { return !!h && typeof h.command === 'string' && (OUR.test(h.command) || OUR_SHORT.test(h.command)); }
 
 function validate(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Antigravity hooks.json is not a JSON object');

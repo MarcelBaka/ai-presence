@@ -63,7 +63,7 @@ async function status() {
 }
 
 async function doctor() {
-  const { scan } = require('./install');
+  const { scan, commands } = require('./install');
   const { candidatePaths } = require('./discord-ipc');
   let ok = true;
   const line = (good, msg, hint) => { if (!good) ok = false; console.log(`${good ? 'OK  ' : 'FAIL'} ${msg}${!good && hint ? `\n     → ${hint}` : ''}`); };
@@ -75,7 +75,11 @@ async function doctor() {
   const r = scan();
   for (const t of r.tools) {
     if (t.error) line(false, `${t.name}: ${t.file} cannot be parsed`, t.error);
-    else line(t.ours.length > 0, `${t.name}: hooks ${t.ours.length ? 'registered' : 'missing'} (${t.file})`, 'run: ai-presence install');
+    else {
+      // If install cannot build a command for this tool, rerunning install will not help: say why.
+      const blocked = !t.ours.length ? commands(t.tool).error : null;
+      line(t.ours.length > 0, `${t.name}: hooks ${t.ours.length ? 'registered' : 'missing'} (${t.file})`, blocked || 'run: ai-presence install');
+    }
     for (const l of t.legacy) line(false, `${t.name}: conflicting ${l.name}`, 'run: ai-presence install --migrate');
   }
   for (const l of r.legacy.installs) console.log(`WARN ${l.name} is still installed in ${l.dir} (after install --migrate it is disabled; remove it with its own uninstaller when you like)`);
@@ -112,6 +116,9 @@ async function main(argv) {
       for (const m of r.disabledLegacy) console.log(`  legacy: ${m}`);
       for (const c of r.conflicts) console.log(`  CONFLICT: ${c}`);
       for (const w of r.warnings) console.log(`  warning: ${w}`);
+      // Exit code stays 0 on purpose: the other tools were installed, and install-windows.cmd /
+      // install-macos.command treat a non-zero exit as a failed installation of everything.
+      for (const s of r.skipped) console.log(`  NOT INSTALLED: ${s}`);
       console.log('\nNext: restart open agent sessions so they load the hooks.');
       console.log('  Codex: open /hooks once and trust the "AI Presence" entries.');
       console.log('  Antigravity: run /hooks to confirm "ai-presence" is loaded.');

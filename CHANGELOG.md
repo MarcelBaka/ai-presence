@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Windows: Antigravity hooks are installed again when Node.js or the user profile is in a
+  folder with spaces** (e.g. `C:\Program Files\nodejs`). The 8.3 short-path lookup passed its
+  quotes to `cmd.exe` in a form cmd does not understand, so every such path was rejected (#2).
+- Antigravity hooks written with 8.3 short paths are recognised as ours by `doctor`, reinstall
+  and uninstall.
+- `install` lists a tool it could not set up as `NOT INSTALLED: …` with the reason, and `doctor`
+  shows that reason instead of suggesting `ai-presence install` again.
+
 ## 1.0.0 – 2026-11-28
 
 First release.

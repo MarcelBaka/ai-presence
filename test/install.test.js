@@ -114,6 +114,84 @@ test('install refuses to touch a config file it cannot parse', { timeout: 30000 
   } finally { await w.close(); }
 });
 
+// Regression for the v1.0.0 bug: Node escaped the quotes passed to cmd.exe as \" and every path
+// with a space was rejected, so Antigravity hooks were never installed with Node in Program Files.
+test('windows: shortPath turns real paths with spaces into existing 8.3 paths', { skip: posix && 'windows only' }, (t) => {
+  const os = require('os');
+  const { shortPath } = require('../src/install');
+  const pf = process.env.ProgramFiles || 'C:\\Program Files';
+  const r = shortPath(pf);
+  assert.ok(r, `no short path for ${pf}`);
+  assert.doesNotMatch(r, /\s/);
+  assert.ok(fs.existsSync(r));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'aip-sp-'));
+  try {
+    for (const name of ['with space', 'zażółć gęślą', 'a & b (x)']) {
+      const f = path.join(base, name, 'hook.js');
+      fs.mkdirSync(path.dirname(f)); fs.writeFileSync(f, '');
+      const s = shortPath(f);
+      if (!s) {
+        // Only acceptable when the volume has 8.3 names disabled: then `dir /x` lists no short name.
+        const dir = spawnSync('cmd.exe', ['/d', '/c', `dir /x "${base}"`], { encoding: 'utf8', windowsVerbatimArguments: true }).stdout;
+        if (!/~\d/.test(dir)) { t.diagnostic(`8.3 names disabled on ${base}`); continue; }
+        assert.fail(`no short path for "${name}" although 8.3 names exist`);
+      }
+      assert.doesNotMatch(s, /\s/, `short path of "${name}" still has whitespace: ${s}`);
+      assert.equal(fs.realpathSync.native(s).toLowerCase(), fs.realpathSync.native(f).toLowerCase());
+    }
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
+
+test('windows: antigravity hook command has no spaces when node lives in a folder with spaces', { skip: posix && 'windows only' }, () => {
+  const os = require('os');
+  const { commands } = require('../src/install');
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'aip-node-'));
+  const node = path.join(base, 'Program Files', 'nodejs', 'node.exe');
+  fs.mkdirSync(path.dirname(node), { recursive: true }); fs.writeFileSync(node, '');
+  const prev = process.env.AIP_NODE;
+  process.env.AIP_NODE = node;
+  try {
+    const c = commands('antigravity');
+    assert.equal(c.error, undefined, c.error);
+    const parts = c.cmd('Stop').split(' ');
+    assert.equal(parts.length, 4, c.cmd('Stop'));
+    assert.deepEqual(parts.slice(2), ['antigravity', 'Stop']);
+    assert.ok(fs.existsSync(parts[0]), `${parts[0]} does not exist`);
+  } finally {
+    if (prev === undefined) delete process.env.AIP_NODE; else process.env.AIP_NODE = prev;
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('antigravity: hooks written with 8.3 short paths are recognised as ours (doctor, reinstall, uninstall)', () => {
+  const agy = require('../src/adapters/antigravity');
+  const short = ev => `C:/PROGRA~1/nodejs/node.exe C:/Users/JANKOW~1/AI-PRE~1/app/src/hook.js antigravity ${ev}`;
+  const foreign = { mine: { Stop: [{ type: 'command', command: 'notify-send done' }] } };
+  const installed = agy.install.applyHooks(foreign, short);
+  assert.deepEqual(agy.install.inspect(installed).ours.sort(), [...agy.EVENTS].sort());
+  assert.deepEqual(agy.install.inspect(installed).legacy, []);
+  assert.deepEqual(agy.install.applyHooks(installed, short), installed, 'reinstall is a no-op');
+  assert.deepEqual(agy.install.removeHooks(installed), foreign, 'uninstall leaves foreign hooks');
+  // a foreign tool that happens to have an app/src/hook.js is not ours
+  assert.equal(agy.install.isOurs({ command: 'node C:/tools/other/app/src/hook.js claude Stop' }), false);
+});
+
+test('a tool that cannot be installed is reported as NOT INSTALLED, and doctor gives the reason instead of "run install"', { timeout: 30000 }, async () => {
+  const w = await world({ discord: false });
+  // a node path with a space that has no 8.3 name (it does not exist) → Antigravity cannot get a command
+  const env = { ...w.env, AIP_NODE: path.join(w.base, 'no such', 'node'), AIP_CLAUDE_SETTINGS: path.join(w.base, '.claude', 'settings.json'), AIP_AGY_HOOKS: path.join(w.base, '.gemini', 'config', 'hooks.json') };
+  try {
+    const r = cli(env, 'install', '--no-autostart');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /NOT INSTALLED: Antigravity: the path of node or the app contains spaces/);
+    assert.doesNotMatch(r.stdout, /warning: Antigravity/);
+    assert.ok(fs.existsSync(env.AIP_CLAUDE_SETTINGS), 'other tools still installed');
+    const d = cli(env, 'doctor');
+    assert.match(d.stdout, /FAIL Antigravity: hooks missing[^\n]*\n\s+→ the path of node or the app contains spaces/);
+    assert.doesNotMatch(d.stdout, /FAIL Antigravity: hooks missing[^\n]*\n\s+→ run: ai-presence install/);
+  } finally { await w.close(); }
+});
+
 test('antigravity install is skipped with a clear warning when a path contains spaces (agy splits on spaces)', { skip: process.platform === 'win32' && 'windows uses 8.3 short paths' }, () => {
   const { commands } = require('../src/install');
   const prev = process.env.AIP_NODE;
