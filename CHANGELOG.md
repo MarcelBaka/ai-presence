@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Card images are now the tools' own logos:** the Claude Code pixel mascot, the Claude asterisk,
+  ChatGPT (white on black), the Codex cloud and the Google sparkle for Antigravity. They replace
+  the 1.1.0 icons. Images load from the repository, so existing installs get them without updating.
+
 ## 1.1.1 – 2026-11-29
 
 - **Protection against hung background processes.** `install` / `uninstall` end daemons of this
