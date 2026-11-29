@@ -16,7 +16,7 @@ process.stdout.write(`**Download the ZIP for your system, unzip it and run the i
 | macOS | \`ai-presence-${v}-macos.zip\` | double-click \`install-macos.command\` (first time: right-click → Open) |
 | Linux | \`ai-presence-${v}-linux.zip\` | \`bash install-linux.sh\` |
 
-Then restart open agent sessions. Codex: trust the "AI Presence" hooks once in \`/hooks\`.
+Then restart open agent sessions. Codex: start the Codex CLI once and choose \`Trust all and continue\` on the "Hooks need review" screen – until then Codex skips the hooks silently.
 
 ${body}
 

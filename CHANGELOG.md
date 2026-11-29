@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.1 – 2026-11-29
 
 - **Windows: Antigravity hooks are installed again when Node.js or the user profile is in a
   folder with spaces** (e.g. `C:\Program Files\nodejs`). The 8.3 short-path lookup passed its
