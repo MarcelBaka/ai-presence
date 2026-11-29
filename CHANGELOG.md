@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 – 2026-11-29
 
 - **Optional Claude and ChatGPT desktop apps** (`ai-presence chat on|off`, Windows and macOS): the
   card shows "Using Claude" / "Using ChatGPT" · Chatting while the app's window is in front. Only
