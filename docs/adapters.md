@@ -47,6 +47,7 @@ module.exports = {
 | `approval` | the agent waits for the user to approve | no |
 | `turn_end` | the agent finished and waits for input | no |
 | `cwd` | the working directory changed | no |
+| `focus` | the user opened or switched to this session, no state change (Antigravity desktop: the conversation was viewed again) | yes |
 | `session_end` | the session closed | (removes it) |
 
 `normalize()` drops everything else. Prompt text, tool inputs, file names and commands never

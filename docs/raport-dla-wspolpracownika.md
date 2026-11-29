@@ -70,13 +70,13 @@ przy `PreInvocation`.
 
 | Obszar | Stan |
 |---|---|
-| Testy automatyczne | 40/40 lokalnie (unit, 11 scenariuszy end-to-end z prawdziwymi procesami hooków i demona + atrapa Discorda, instalator w tymczasowym katalogu domowym, desktop z atrapą serwera Antigravity, demo) |
+| Testy automatyczne | 40/40 lokalnie przy pierwszym wydaniu; w 1.0.3 52 testy, CI zielone na wszystkich 9 zadaniach (unit, 11 scenariuszy end-to-end z prawdziwymi procesami hooków i demona + atrapa Discorda, instalator w tymczasowym katalogu domowym, desktop z atrapą serwera Antigravity, demo) |
 | CI GitHub (Ubuntu/macOS/Windows × Node 18/20/22) | ✅ wszystkie 9 zadań zielone od `8ccd807` (wcześniej na macOS: przestarzały snapshot procesów — naprawione w `f83653c`; wyścig w teście 7 — naprawiony w `8ccd807`) |
 | Claude Code na żywo | ✅ Claude Code 2.1.332: SessionStart → Thinking → Running commands → prawdziwe tokeny → Waiting → wyczyszczenie przy SessionEnd |
-| Prawdziwy klient Discord | ❌ tylko atrapa mówiąca tym samym protokołem |
-| Prawdziwy Codex / agy | ❌ nie było ich w środowisku; formaty z implementacji referencyjnych |
+| Prawdziwy klient Discord | ✅ macOS i Windows (29.11.2026); Linux tylko atrapa mówiąca tym samym protokołem |
+| Prawdziwy Codex / agy | Codex ✅ na Windows (CLI 0.171, #2); agy ❌ formaty z implementacji referencyjnych |
 | **Antigravity desktop na prawdziwej aplikacji** | ❌ **tylko atrapa zbudowana na wzór Twojego testu** — tu Twoja pomoc jest najcenniejsza |
-| macOS / Windows na prawdziwym sprzęcie | ❌ tylko CI |
+| macOS / Windows na prawdziwym sprzęcie | ✅ macOS 13 (REPORT.md) i Windows 11 (#2), 29.11.2026 |
 
 ## 5. Prośby do Ciebie (do rozpatrzenia)
 

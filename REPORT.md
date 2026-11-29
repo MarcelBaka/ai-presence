@@ -25,7 +25,7 @@ implementation.
 - **Hook → inbox file → one daemon.** A hook writes one normalized event (atomic rename), pings the
   daemon socket and starts the daemon if it does not answer. A missing or crashed daemon never loses
   events, and a hook never waits on Discord.
-- **One common event schema** (`src/schema.js`) with 9 types. Adapters translate native payloads.
+- **One common event schema** (`src/schema.js`) with 10 types. Adapters translate native payloads.
   The daemon, selection, card and installer know nothing about any tool. `normalize()` whitelists
   fields, so prompt text, tool inputs and paths cannot reach the inbox by accident.
 - **Selection is driven by user interactions only** (prompt, session open/resume/clear, approval
@@ -42,8 +42,12 @@ implementation.
 
 ## 3. Test results
 
-`npm test`: **40 passed, 0 failed** (Node 22.23.5, Linux). The scenario suite was run 3 times in a
-row with no flakes.
+`npm test`: **40 passed, 0 failed** (Node 22.23.5, Linux) at the first release. The scenario suite was
+run 3 times in a row with no flakes. The table below describes that run.
+
+**Current (1.0.3):** 52 tests, including `test/issue2.test.js` (8) for the fixes from the first
+Windows test (#2). On Windows 32 pass and 20 are skipped (Unix-socket scenarios); CI
+(ubuntu/macos/windows × Node 18/20/22) runs all of them and is green on all 9 jobs.
 
 | File | What it covers |
 |---|---|
@@ -105,11 +109,14 @@ Findings:
 
 ## 4. Not verified here (honest list)
 
-- **A real Discord client on Linux and Windows.** On macOS the client was verified (see above). Elsewhere
-  all Discord traffic went to `src/fake-discord.js`, which speaks the same framing.
-- **Real Codex and Antigravity binaries.** They are not installed in this sandbox. Their payloads
-  and hook formats come from the reference implementations above and are covered by fixtures.
-- **Windows on a real machine** (macOS: see the real-machine check above). The code paths exist (`ps` parser is unit-tested; Windows uses named pipes,
+- **A real Discord client on Linux.** On macOS (see above) and Windows (#2) the real client was
+  verified. On Linux all Discord traffic went to `src/fake-discord.js`, which speaks the same framing.
+- **Real Antigravity binaries** (`agy` and the desktop app). Their payloads and hook formats come
+  from the reference implementations above and are covered by fixtures. A real **Codex** CLI
+  (0.171, bundled with Codex Desktop) was verified on Windows (#2), including the hook trust hashes.
+- **Windows on a real machine: verified since 2026-11-29** (Windows 11, Node in `C:\Program Files`,
+  real Discord, Claude Code 2.1.332, Codex CLI 0.171; installer 1.0.0 → 1.0.2 → 1.0.3; see #2). Before
+  that, only the code paths were known to exist (`ps` parser is unit-tested; Windows uses named pipes,
   CIM process query, 8.3 short paths for agy, and a PowerShell `commandWindows` for Codex). The test
   suite skips its Unix-socket scenarios on Windows. CI (ubuntu/macos/windows ×
   Node 18/20/22) passes on all 9 jobs since `8ccd807`; that runs the unit and install tests on all three, and the Unix-socket scenarios on Linux and macOS.
