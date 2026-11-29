@@ -74,12 +74,12 @@ test('chat apps: card text and image', () => {
   let b = presence.build(s, null, cfg, { now: 1_000_000 });
   assert.equal(b.activity.details, 'Using ChatGPT');
   assert.equal(b.activity.state, 'Chatting');
-  assert.match(b.activity.assets.large_image, /\/chatgpt\.png$/);
+  assert.match(b.activity.assets.large_image, /\/chatgpt\.png\?v=[0-9a-f]{8}$/);
   b = presence.build({ ...s, state: 'waiting' }, null, cfg, { now: 1_000_000 });
   assert.equal(b.activity.state, 'In the background');
   b = presence.build({ ...s, tool: 'claude-chat', key: 'claude-chat:desktop' }, null, cfg, { now: 1_000_000 });
   assert.equal(b.activity.details, 'Using Claude');
-  assert.match(b.activity.assets.large_image, /\/claude-chat\.png$/);
+  assert.match(b.activity.assets.large_image, /\/claude-chat\.png\?v=[0-9a-f]{8}$/);
   for (const f of ['claude.png', 'claude-chat.png', 'chatgpt.png']) assert.ok(fs.existsSync(path.join(ROOT, 'assets', f)), f);
 });
 

@@ -59,10 +59,23 @@ function prettyModel(model) {
   return model.slice(0, 40);
 }
 
+// Discord caches card images by URL, so a changed image under the same URL never shows up. The
+// URL therefore carries a short hash of the image file shipped with this version (?v=…): when an
+// image changes, its URL changes with it. The host serving assetBaseUrl ignores the query.
+const revCache = new Map();
+function assetRev(key) {
+  if (revCache.has(key)) return revCache.get(key);
+  let rev;
+  try { rev = require('crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', 'assets', `${key}.png`))).digest('hex').slice(0, 8); }
+  catch { rev = require('../package.json').version; }
+  revCache.set(key, rev);
+  return rev;
+}
+
 function image(cfg, key) {
   const base = (cfg.assetBaseUrl || '').trim();
   if (!base || base === 'none') return null;
-  return `${base.replace(/\/+$/, '')}/${key}.png`;
+  return `${base.replace(/\/+$/, '')}/${key}.png?v=${assetRev(key)}`;
 }
 
 function displayState(s, cfg, now) {
