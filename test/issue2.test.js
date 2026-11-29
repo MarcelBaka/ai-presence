@@ -81,7 +81,8 @@ test('#3 status shows the model from the Claude transcript even when the hooks c
     await w.hook('claude', 'UserPromptSubmit', C({ hook_event_name: 'UserPromptSubmit' }), o.pid);
     fs.appendFileSync(t, claudeLine('m1', 'claude-opus-5-5', { input_tokens: 10, output_tokens: 5 }));
     await w.hook('claude', 'PreToolUse', C({ hook_event_name: 'PreToolUse', tool_name: 'Bash' }), o.pid);
-    const st = await w.until(s => s.sessions.length === 1 && s.sessions[0].model === 'claude-opus-5-5', 8000, 'model from transcript');
+    // wait for both: the model (transcript) and the PreToolUse (hook) may arrive in either order
+    const st = await w.until(s => s.sessions.length === 1 && s.sessions[0].model === 'claude-opus-5-5' && s.sessions[0].activity === 'run', 8000, 'model from transcript');
     assert.equal(st.sessions[0].state, 'working');
     assert.match(cli(w.env, 'sessions').stdout, /\* claude:sm {2}working \(run\) {2}project=m {2}model=claude-opus-5-5/);
   } finally { await w.close(); }
