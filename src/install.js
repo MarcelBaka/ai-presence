@@ -23,12 +23,15 @@ function nodePath() { return process.env.AIP_NODE || process.execPath; }
 function hookFile() { return path.join(P.app, 'src', 'hook.js'); }
 
 // Windows 8.3 short path so a path with spaces survives agy's whitespace split.
+// windowsVerbatimArguments is required: without it Node escapes the inner quotes as \" (MSVC argv
+// rules), cmd.exe does not understand that and echoes `C:\"C:\Program Files\..."` back, so every
+// path with a space was rejected. `%` is refused because cmd would expand it as a variable.
 function shortPath(p) {
   if (!p.includes(' ')) return p;
-  if (!windows) return null;
+  if (!windows || /["%]/.test(p)) return null;
   try {
-    const out = execFileSync('cmd.exe', ['/d', '/c', `for %I in ("${p}") do @echo %~sI`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim();
-    return out && !out.includes(' ') ? out : null;
+    const out = execFileSync('cmd.exe', ['/d', '/c', `for %I in ("${p}") do @echo %~sI`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, windowsVerbatimArguments: true }).trim();
+    return out && !/[\s"]/.test(out) && fs.existsSync(out) ? out : null;
   } catch { return null; }
 }
 
@@ -36,7 +39,12 @@ function commands(tool) {
   const node = nodePath(); const hook = hookFile();
   if (tool === 'antigravity') {
     const n = shortPath(node); const h = shortPath(hook);
-    if (!n || !h) return { error: `the path of node or the app contains spaces (${n ? hook : node}); Antigravity splits hook commands on spaces` };
+    if (!n || !h) {
+      const hint = windows
+        ? '8.3 short names are not available for it; install Node.js in a folder without spaces or set AIP_NODE to such a node.exe, then run install again'
+        : 'install Node.js in a folder without spaces or set AIP_NODE to such a node binary, then run install again';
+      return { error: `the path of node or the app contains spaces (${n ? hook : node}); Antigravity splits hook commands on spaces – ${hint}` };
+    }
     return { cmd: ev => `${fwd(n)} ${fwd(h)} antigravity ${ev}` };
   }
   if (windows) {
@@ -142,7 +150,7 @@ function install(opts = {}) {
   const say = opts.log || (() => {});
   const only = opts.tools && opts.tools.length ? new Set(opts.tools) : null;
   ensureDir(P.root);
-  const result = { app: null, tools: [], migrated: [], disabledLegacy: [], warnings: [], conflicts: [] };
+  const result = { app: null, tools: [], migrated: [], disabledLegacy: [], warnings: [], conflicts: [], skipped: [] };
   stopDaemon(); // the next hook starts the new version
   result.app = copyApp();
   if (!fs.existsSync(P.config)) writeJson(P.config, { enabled: true });
@@ -160,7 +168,7 @@ function install(opts = {}) {
     let data;
     try { data = readConfig(file).data; } catch (e) { entry.skipped = `cannot parse ${file}: ${e.message} – left unchanged`; result.warnings.push(entry.skipped); continue; }
     const c = commands(a.id);
-    if (c.error) { entry.skipped = c.error; result.warnings.push(`${a.displayName}: ${c.error}`); continue; }
+    if (c.error) { entry.skipped = c.error; result.skipped.push(`${a.displayName}: ${c.error}`); continue; }
     const before = JSON.stringify(data);
     const insp = a.install.inspect(data);
     let next = data;
@@ -248,4 +256,4 @@ function uninstall(opts = {}) {
   return result;
 }
 
-module.exports = { install, uninstall, scan, commands, legacyInstalls, hookFile, stopDaemon };
+module.exports = { install, uninstall, scan, commands, shortPath, legacyInstalls, hookFile, stopDaemon };
