@@ -5,14 +5,13 @@ agent you are using right now (**Claude Code**, **Codex**, **Antigravity CLI** o
 what the agent is doing, how long the session has run, and (where the agent records it) the real
 token usage and an estimated cost.
 
-```
-┌──────────────────────────────────────────────┐
-│ Watching Claude Code                          │
-│ Claude Code · webshop                         │  ← agent · project
-│ Editing files · 125k tokens · ~$2.31          │  ← activity · real tokens · est. cost
-│ 00:42:17 elapsed                              │  ← session timer (never resets)
-└──────────────────────────────────────────────┘
-```
+| Claude Code | Claude desktop app (`ai-presence chat on`) |
+|---|---|
+| ![Discord card for Claude Code: "Claude Code · webshop", "Editing files · 125k tokens · ~$0.93", session timer](docs/screenshots/card-claude-code.png) | ![Discord card for the Claude desktop app: "Using Claude", "Chatting", session timer](docs/screenshots/card-claude-chat.png) |
+
+The card shows the agent and project, what it is doing, the real token usage and an estimated
+cost, and a session timer that never resets. Screenshots from the Discord desktop app on macOS
+(Polish UI: "Ogląda" = "Watching").
 
 Switch to Codex in another terminal and send a prompt, and the card follows you. An agent that
 keeps working in the background does not take the card back. Close everything and the card
