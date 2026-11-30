@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.3 – 2026-11-30
+
+- **README shows real Discord cards.** The ASCII mock-up at the top is replaced by screenshots of
+  the Claude Code and Claude desktop cards, taken from the Discord desktop app on macOS
+  (`docs/screenshots/`). No code changes; Codex and ChatGPT screenshots will follow.
+- `REPORT.md` has a real-machine check on macOS 13 (Intel) with a real Discord client (#1).
+
 ## 1.1.2 – 2026-11-29
 
 - **Card images refresh when they change.** Discord caches images by URL, so a new image under the
