@@ -5,13 +5,20 @@ agent you are using right now (**Claude Code**, **Codex**, **Antigravity CLI** o
 what the agent is doing, how long the session has run, and (where the agent records it) the real
 token usage and an estimated cost.
 
-| Claude Code | Claude desktop app (`ai-presence chat on`) |
-|---|---|
-| ![Discord card for Claude Code: "Claude Code · webshop", "Editing files · 125k tokens · ~$0.93", session timer](docs/screenshots/card-claude-code.png) | ![Discord card for the Claude desktop app: "Using Claude", "Chatting", session timer](docs/screenshots/card-claude-chat.png) |
+| Claude Code | Claude desktop app (`ai-presence chat on`) | Antigravity desktop app |
+|---|---|---|
+| ![Discord card for Claude Code: "Claude Code · webshop", "Editing files · 125k tokens · ~$0.93", session timer](docs/screenshots/card-claude-code.png) | ![Discord card for the Claude desktop app: "Using Claude", "Chatting", session timer](docs/screenshots/card-claude-chat.png) | ![Discord card for the Antigravity desktop app: "Using Antigravity", "Thinking · 23k tokens", session timer](docs/screenshots/card-antigravity.png) |
 
 The card shows the agent and project, what it is doing, the real token usage and an estimated
-cost, and a session timer that never resets. Screenshots from the Discord desktop app on macOS
-(Polish UI: "Ogląda" = "Watching").
+cost, and a session timer that never resets. The Claude screenshots are from the Discord desktop
+app on macOS (Polish UI: "Ogląda" = "Watching"), the Antigravity ones are from Windows 11 (English
+UI, light profile theme).
+
+More Antigravity desktop states:
+
+| Using tools | Waiting for input | Idle |
+|---|---|---|
+| ![Discord card for Antigravity: "Using tools · 23k tokens"](docs/screenshots/card-antigravity-using-tools.png) | ![Discord card for Antigravity: "Waiting for input · 34k tokens"](docs/screenshots/card-antigravity-waiting.png) | ![Discord card for Antigravity: "Idle · 34k tokens"](docs/screenshots/card-antigravity-idle.png) |
 
 Switch to Codex in another terminal and send a prompt, and the card follows you. An agent that
 keeps working in the background does not take the card back. Close everything and the card
