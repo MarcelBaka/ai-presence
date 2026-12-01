@@ -75,7 +75,7 @@ przy `PreInvocation`.
 | Claude Code na żywo | ✅ Claude Code 2.1.332: SessionStart → Thinking → Running commands → prawdziwe tokeny → Waiting → wyczyszczenie przy SessionEnd |
 | Prawdziwy klient Discord | ✅ macOS i Windows (29.11.2026); Linux tylko atrapa mówiąca tym samym protokołem |
 | Prawdziwy Codex / agy | Codex ✅ na Windows (CLI 0.171, #2); agy ❌ formaty z implementacji referencyjnych |
-| **Antigravity desktop na prawdziwej aplikacji** | ❌ **tylko atrapa zbudowana na wzór Twojego testu** — tu Twoja pomoc jest najcenniejsza |
+| **Antigravity desktop na prawdziwej aplikacji** | ✅ Windows 11, ai-presence 1.1.3 (Twoje zrzuty w README, #13, 01.12.2026): Thinking / Using tools / Waiting for input / Idle z prawdziwymi tokenami. Do sprawdzenia: brak nazwy projektu na karcie („Using Antigravity”), plan i limity w podpowiedzi, macOS |
 | macOS / Windows na prawdziwym sprzęcie | ✅ macOS 13 (REPORT.md) i Windows 11 (#2), 29.11.2026 |
 
 ## 5. Prośby do Ciebie (do rozpatrzenia)
