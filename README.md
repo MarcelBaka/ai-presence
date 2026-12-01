@@ -11,8 +11,14 @@ token usage and an estimated cost.
 
 The card shows the agent and project, what it is doing, the real token usage and an estimated
 cost, and a session timer that never resets. The Claude screenshots are from the Discord desktop
-app on macOS (Polish UI: "Ogląda" = "Watching"), the Antigravity one is from Windows 11 (English
+app on macOS (Polish UI: "Ogląda" = "Watching"), the Antigravity ones are from Windows 11 (English
 UI, light profile theme).
+
+More Antigravity desktop states:
+
+| Using tools | Waiting for input | Idle |
+|---|---|---|
+| ![Discord card for Antigravity: "Using tools · 23k tokens"](docs/screenshots/card-antigravity-using-tools.png) | ![Discord card for Antigravity: "Waiting for input · 34k tokens"](docs/screenshots/card-antigravity-waiting.png) | ![Discord card for Antigravity: "Idle · 34k tokens"](docs/screenshots/card-antigravity-idle.png) |
 
 Switch to Codex in another terminal and send a prompt, and the card follows you. An agent that
 keeps working in the background does not take the card back. Close everything and the card
