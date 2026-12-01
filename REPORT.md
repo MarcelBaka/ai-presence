@@ -111,8 +111,8 @@ Findings:
 
 - **A real Discord client on Linux.** On macOS (see above) and Windows (#2) the real client was
   verified. On Linux all Discord traffic went to `src/fake-discord.js`, which speaks the same framing.
-- **Real Antigravity binaries** (`agy` and the desktop app). Their payloads and hook formats come
-  from the reference implementations above and are covered by fixtures. A real **Codex** CLI
+- **A real Antigravity CLI (`agy`).** Its payloads and hook formats come from the reference
+  implementations above and are covered by fixtures. A real **Codex** CLI
   (0.171, bundled with Codex Desktop) was verified on Windows (#2), including the hook trust hashes.
 - **Windows on a real machine: verified since 2026-11-29** (Windows 11, Node in `C:\Program Files`,
   real Discord, Claude Code 2.1.332, Codex CLI 0.171; installer 1.0.0 → 1.0.2 → 1.0.3; see #2). Before
@@ -120,12 +120,16 @@ Findings:
   CIM process query, 8.3 short paths for agy, and a PowerShell `commandWindows` for Codex). The test
   suite skips its Unix-socket scenarios on Windows. CI (ubuntu/macos/windows ×
   Node 18/20/22) passes on all 9 jobs since `8ccd807`; that runs the unit and install tests on all three, and the Unix-socket scenarios on Linux and macOS.
-- **Antigravity desktop** was tested only against a fake server built from Raxu14's code and test. The
-  API is undocumented. The Antigravity CLI token lookup through the server is a guess at shared
-  infrastructure; if it does not apply, agy shows no tokens, as before.
-- **Discord application for Antigravity.** None exists yet. Until one is created and set with
-  `ai-presence set-app antigravity <id>`, the card uses the generic application, and its text still
-  names Antigravity.
+- **Antigravity desktop: verified on a real machine since 2026-12-01** (by Raxu14: Windows 11,
+  ai-presence 1.1.3, the real desktop app, real Discord, an own Discord application). The card shows
+  Thinking, Using tools, Waiting for input and Idle with real token counts; see the README screenshots
+  (#13). Still open there: the cards show no project name ("Using Antigravity"), the plan and limits
+  in the tooltip were not checked, and macOS was not tried. The local API stays undocumented. The
+  Antigravity CLI token lookup through the server is still a guess at shared infrastructure; if it
+  does not apply, agy shows no tokens, as before.
+- **Shared Discord application for Antigravity.** There is no built-in one yet. Raxu14's own
+  application works through `ai-presence set-app antigravity <id>`; without one, the card uses the
+  generic application and its text still names Antigravity.
 - **Card images** are loaded from `https://raw.githubusercontent.com/MarcelBaka/ai-presence/main/assets`.
   They appear once the repository is published under that name (or change `assetBaseUrl`). The
   images in `assets/` are the tools' own logos (Claude Code, Claude, ChatGPT, Codex, and the Google
