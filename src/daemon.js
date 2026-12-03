@@ -14,7 +14,7 @@ const common = require('./common');
 const { P, loadConfig, applicationFor, socketPath, readJsonSafe, writeJson, ensureDir, privateDir, log } = common;
 const adapters = require('./adapters');
 const { normalize } = require('./schema');
-const { Registry, select } = require('./registry');
+const { Registry, select, isWorking } = require('./registry');
 const presence = require('./presence');
 const proc = require('./proc');
 const { DiscordIPC } = require('./discord-ipc');
@@ -96,13 +96,17 @@ class Daemon {
   }
 
   // Claude desktop is being used for Claude Code: a Claude Code session hosted by the desktop app
-  // got a prompt within chatCodeGraceMinutes. Without a process snapshot, any Claude Code session
-  // with a recent prompt counts (the card then stays on Claude Code rather than guessing chat).
+  // is working on a task, however long ago the prompt was, or got a prompt within
+  // chatCodeGraceMinutes. Without a process snapshot, any such Claude Code session counts (the card
+  // then stays on Claude Code rather than guessing chat).
   claudeCodeActive() {
     const grace = Math.max(0, Number(this.cfg.chatCodeGraceMinutes) || 0) * 60000;
     const now = Date.now();
     return this.registry.live().some(s => {
-      if (s.tool !== 'claude' || !(now - Math.max(s.lastPrompt || 0, s.lastInteraction || 0) <= grace)) return false;
+      if (s.tool !== 'claude') return false;
+      const r = this.readers.get(s.key);
+      const recent = now - Math.max(s.lastPrompt || 0, s.lastInteraction || 0) <= grace;
+      if (!recent && !isWorking(s, now, r ? r.reader.lastWrite : 0)) return false;
       const row = this.rows && s.owner ? this.rows.get(s.owner.pid) : null;
       return row ? DESKTOP_CODE.test(row.args || row.comm || '') : true;
     });

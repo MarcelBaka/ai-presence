@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **A working project keeps the card.** Opening another session no longer takes the card from a
+  project whose agent is working; sending a prompt there does. The Claude desktop app starts a
+  session for every project you click on, so the card jumped to projects nobody was using.
+- **Chat mode: long tasks no longer turn into "Using Claude".** The Claude desktop window counted as
+  Claude Code only for `chatCodeGraceMinutes` after the last prompt, even while the task was still
+  running. It now does for as long as a Claude Code session of the app is working.
+
 ## 1.1.3 – 2026-11-30
 
 - **README shows real Discord cards.** The ASCII mock-up at the top is replaced by screenshots of

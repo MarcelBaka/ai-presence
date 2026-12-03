@@ -7,6 +7,8 @@
 //   2. most recent USER interaction: prompt submitted, session opened/resumed/cleared, or an
 //      approval answered. Agent activity (tools, thinking) never moves the card by itself –
 //      a background agent working in another terminal must not steal the card.
+//      Merely OPENING a session does not take the card from one whose agent is working (the
+//      Claude desktop app starts a session for every project you click on); a prompt does.
 //   3. most recent prompt
 //   4. fallback: the currently shown session if still alive (stability), else the most recently
 //      active one, else the most recently opened one.
@@ -22,6 +24,15 @@ function blank(ev) {
     state: 'waiting', activity: null, stateAt: 0, turnEndAt: 0,
     lastInteraction: 0, lastPrompt: 0, lastEvent: ev.at, ended: 0,
   };
+}
+
+// The agent is busy (or waits for an approval) and showed a sign of life recently. The limit is
+// needed because an interrupted turn sends no Stop hook and would look busy forever; it is long
+// because one command can run for many minutes without an event.
+const WORKING_FRESH_MS = 30 * 60000;
+function isWorking(s, now, lastWrite = 0) {
+  return (s.state === 'working' || s.state === 'approval') && s.activity !== 'chat'
+    && now - Math.max(s.lastEvent || 0, lastWrite || 0) <= WORKING_FRESH_MS;
 }
 
 class Registry {
@@ -73,7 +84,11 @@ class Registry {
     if (ev.transcript) s.transcript = ev.transcript;
     if (ev.model) s.model = ev.model;
 
-    const interaction = INTERACTIONS.has(ev.type) && !(isStart && ev.source === 'compact');
+    // Opened only: a hook said the session started. /clear is something the user did in the session
+    // they are in, and polled sources (they send startAt) report what the user is looking at.
+    const openedOnly = isStart && ev.source !== 'clear' && !ev.startAt;
+    const interaction = INTERACTIONS.has(ev.type) && !(isStart && ev.source === 'compact')
+      && !(openedOnly && this.workingLeader(key, ev.at));
     if (interaction) s.lastInteraction = Math.max(s.lastInteraction, ev.at);
 
     // Late events (an async PreToolUse delivered after the turn ended) must not revive a state.
@@ -119,6 +134,13 @@ class Registry {
       default: break;
     }
     return true;
+  }
+
+  // The other session that had the latest user interaction, if its agent is working.
+  workingLeader(key, now) {
+    let top = null;
+    for (const s of this.live()) if (s.key !== key && s.lastInteraction > 0 && (!top || s.lastInteraction > top.lastInteraction)) top = s;
+    return top && isWorking(top, now) ? top : null;
   }
 
   // Drops sessions whose owner process is gone. alive(owner) → true | false | null (unknown).
@@ -174,4 +196,4 @@ function select(sessions, { pin = null, currentKey = null } = {}) {
   return { session: [...pool].sort(byFallback)[0], reason: reason || 'fallback', pinValid };
 }
 
-module.exports = { Registry, select, keyOf };
+module.exports = { Registry, select, keyOf, isWorking, WORKING_FRESH_MS };
