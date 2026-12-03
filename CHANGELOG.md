@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.4 – 2026-12-03
 
 - **A working project keeps the card.** Opening another session no longer takes the card from a
   project whose agent is working; sending a prompt there does. The Claude desktop app starts a
