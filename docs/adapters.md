@@ -39,7 +39,7 @@ module.exports = {
 
 | type | meaning | moves the card? |
 |---|---|---|
-| `session_start` | a session was opened, resumed or cleared (`source`) | yes (except `compact`) |
+| `session_start` | a session was opened, resumed or cleared (`source`) | yes (except `compact`, and except when the shown session's agent is working; `clear` always does) |
 | `prompt` | the user sent a prompt | yes |
 | `thinking` | the model is generating | no |
 | `tool` | the agent uses a tool; `activity` is one of `thinking edit read search run web agent plan mcp tool` | no |

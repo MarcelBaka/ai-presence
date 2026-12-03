@@ -80,7 +80,8 @@ model or tokens are shown.
 - The app comes to the front: the card moves to it, like a prompt does. It goes to the
   background: "In the background". After `chatIdleMinutes` (5) in the background the chat session ends.
 - **Claude desktop also hosts Claude Code.** Its window counts as Claude Code, not chat, while you
-  prompted a Claude Code session of the desktop app within `chatCodeGraceMinutes` (10).
+  prompted a Claude Code session of the desktop app within `chatCodeGraceMinutes` (10), and for as
+  long as such a session is working on a task.
 - The browser versions (claude.ai, chatgpt.com) are not detected; that would need a browser extension.
 - Windows: one small PowerShell helper reads the foreground window. macOS: `lsappinfo` (no
   permission needed). Linux: not supported. `chat on` adds a login item, because the background
@@ -165,7 +166,8 @@ Rules, first match wins:
    automatically and the pin is cleared.
 2. **Latest user interaction.** This is a prompt you sent, a session you opened, resumed or
    cleared, or an approval you answered. Only *your* actions move the card. An agent's own tool
-   calls never take it from another session.
+   calls never take it from another session. Just opening a session does not take the card from a
+   project whose agent is working; sending a prompt does.
 3. **Latest prompt.**
 4. **Fallback.** The card stays on the session shown now while it is alive. Otherwise it goes to the
    most recently active session, then the most recently opened one.
@@ -214,7 +216,7 @@ like.)
 | `exitAfterIdleMinutes` | `30` | the background process exits after this long without sessions |
 | `chatApps` | `false` | Claude / ChatGPT desktop detection (`ai-presence chat on|off`) |
 | `chatIdleMinutes` | `5` | a chat session ends after this long in the background |
-| `chatCodeGraceMinutes` | `10` | Claude desktop counts as Claude Code while you prompted it there this recently |
+| `chatCodeGraceMinutes` | `10` | Claude desktop counts as Claude Code while you prompted it there this recently (or it is working) |
 | `images` | bundled | your own image URL per tool, e.g. `{"claude": "https://…/my.png"}` (only on your card) |
 
 ### Discord applications
