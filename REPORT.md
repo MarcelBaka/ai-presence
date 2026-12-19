@@ -107,6 +107,20 @@ Findings:
 - **`parsePs` splits the executable at the first space**, so a binary under
   `Application Support` gets `comm = "Application"`. Owner matching still works through `args`.
 
+### Real-machine E2E check on Windows (2026-12-19)
+
+Run at `7ecf56b` (`1.1.4`) on **Windows 11**, **Node.js v26.12.1**, real Discord desktop client:
+
+| Check | Result |
+|---|---|
+| Direct Discord IPC (`DiscordIPC` + `presence.build`, 20 s hold + clear) | **PASS** — connected to `\\?\pipe\discord-ipc-0`, `SET_ACTIVITY` returned full payload (`ClaudeCode` `1574164973779681400`, `type: 3`, `mp:external/...` asset URLs for `claude.png` & `state-working.png`, start timestamp), cleared with `null` after 20 s and closed cleanly (`exit 0`) |
+| Live background daemon (`ai-presence status`, pid 38612, v1.1.4) | **PASS** — connected to Discord, tracking live `antigravity` session (`project=ai-presence`) alongside `claude` and `claude-chat` sessions |
+| Visual profile card on real Discord | **PASS** — showed `Ogląda ClaudeCode` (generic app `1574164973779681400`), `Antigravity · ai-presence`, `Using tools · 163k tokens`, Antigravity logo + green `Working` badge, and live elapsed timer (`2:03`) |
+
+Notes:
+- With the production daemon actively publishing Antigravity via `DEFAULT_APPS.generic` (`1574164973779681400`), a parallel test using the same `application_id` is overwritten on the profile card whenever the live session updates; pausing the daemon (`ai-presence pause 1`) avoids contention during standalone tests.
+- In sandboxed terminal environments on Windows, named pipes (`\\?\pipe\discord-ipc-*` and `\\.\pipe\ai-presence-*`) are isolated and fail with `ENOENT` / show `not running` until run unsandboxed.
+
 ## 4. Not verified here (honest list)
 
 - **A real Discord client on Linux.** On macOS (see above) and Windows (#2) the real client was
