@@ -89,15 +89,15 @@ function writeJson(file, value) { writeAtomic(file, JSON.stringify(value, null, 
 
 // Built-in Discord application IDs. The application name is what Discord shows after
 // "Playing"/"Watching", so each tool gets its own application. These are public IDs, not
-// secrets. Antigravity has no shared application yet: until one is configured the card uses
-// the generic one and names the tool in the text.
+// secrets. Tools without an application of their own (Antigravity, the chat apps) use the
+// generic "AI Presence" application and name the tool in the text.
 const DEFAULT_APPS = Object.freeze({
   claude: '1574164973779681400',
   codex: '1574523878280007710',
   antigravity: '',
   'claude-chat': '',
   chatgpt: '',
-  generic: '1574164973779681400',
+  generic: '1584253209558646827', // "AI Presence"
 });
 
 const DEFAULT_CONFIG = Object.freeze({

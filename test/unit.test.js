@@ -17,7 +17,7 @@ const { CodexUsage } = require('../src/usage/codex');
 const { AntigravityUsage } = require('../src/usage/antigravity');
 const proc = require('../src/proc');
 const { encode } = require('../src/discord-ipc');
-const { DEFAULT_CONFIG, formatTokens, formatCost } = require('../src/common');
+const { DEFAULT_CONFIG, DEFAULT_APPS, applicationFor, formatTokens, formatCost } = require('../src/common');
 
 const cfg = { ...DEFAULT_CONFIG, assetBaseUrl: 'none', idleAfterMinutes: 0 };
 const ev = (o) => normalize({ tool: 'claude', sessionId: 's1', at: 1000, ...o });
@@ -303,4 +303,16 @@ test('install formats: idempotent, foreign hooks untouched, legacy detected and 
   assert.equal(a1['ai-presence'].Stop[0].type, 'command', 'other events are flat');
   assert.deepEqual(a1['my-guard'], af['my-guard']);
   assert.deepEqual(agy.install.removeHooks(a1), af);
+});
+
+test('applications: tools without their own app use the generic "AI Presence" app', () => {
+  const cfg = { applications: {} };
+  assert.equal(DEFAULT_APPS.generic, '1584253209558646827');
+  for (const tool of ['antigravity', 'claude-chat', 'chatgpt', 'unknown-tool']) {
+    assert.equal(applicationFor(cfg, tool), DEFAULT_APPS.generic, tool);
+  }
+  assert.equal(applicationFor(cfg, 'claude'), '1574164973779681400', 'Claude Code keeps its own app');
+  assert.equal(applicationFor(cfg, 'codex'), '1574523878280007710', 'Codex keeps its own app');
+  assert.equal(applicationFor({ applications: { antigravity: '999' } }, 'antigravity'), '999', 'set-app wins');
+  assert.equal(applicationFor({ applications: { generic: '888' } }, 'chatgpt'), '888', 'own generic wins');
 });
