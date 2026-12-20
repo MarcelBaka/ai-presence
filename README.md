@@ -86,7 +86,7 @@ model or tokens are shown.
 - Windows: one small PowerShell helper reads the foreground window. macOS: `lsappinfo` (no
   permission needed). Linux: not supported. `chat on` adds a login item, because the background
   process must keep running without agent sessions. `chat off` removes it again.
-- The card uses the generic Discord application until you set your own (see *Discord applications*).
+- The card shows "Watching AI Presence" until you set your own Discord application (see *Discord applications*).
 
 ## Install
 
@@ -223,9 +223,9 @@ like.)
 
 Discord shows the *application name* after "Watching"/"Playing". So each tool uses its own application, and
 the daemon reconnects with the right application ID when the shown tool changes. Claude Code and Codex
-have built-in applications. **Antigravity has no shared application yet.** Until you set one, it
-uses the generic application, and the card text still says "Antigravity · project". To get
-"Watching Antigravity", create an application named *Antigravity* at
+have built-in applications. Antigravity and the chat apps use the generic *AI Presence* application,
+so their card shows "Watching AI Presence" and the text names the tool ("Antigravity · project").
+To get "Watching Antigravity" instead, create an application named *Antigravity* at
 <https://discord.com/developers/applications> and run
 `ai-presence set-app antigravity <application-id>`.
 The same goes for the chat apps: create applications named *Claude* and *ChatGPT* and run
