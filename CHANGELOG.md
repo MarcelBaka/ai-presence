@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.5 – 2026-12-20
+
+- **"Watching AI Presence" instead of "Watching ClaudeCode".** Antigravity, the Claude desktop
+  chat and ChatGPT have no Discord application of their own, so their card borrowed the Claude
+  Code application and Discord showed "Watching ClaudeCode". They now use a dedicated *AI Presence*
+  application; the card text still names the tool. Claude Code and Codex keep their own
+  applications, and `ai-presence set-app` still lets you use your own.
+
 ## 1.1.4 – 2026-12-03
 
 - **A working project keeps the card.** Opening another session no longer takes the card from a
